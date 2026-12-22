@@ -176,7 +176,7 @@ Its line, added at the end of `game/ships/index.js`:
 export { default as mender } from './mender.js';
 ```
 
-Then `npm test`. Every ship listed gets five checks in `test/ships.test.js`
+Then `npm test`. Every ship listed gets four checks in `test/ships.test.js`
 for free.
 
 ## Testing
@@ -185,7 +185,7 @@ for free.
 install and no network. Run it before every push. For one file:
 `node --test test/mender.test.js`.
 
-What `test/ships.test.js` checks for every ship:
+What `test/ships.test.js` checks: the first once, the other four for every ship.
 
 1. Every file in `game/ships/` has its line in `index.js`, in exactly the
    form above, and every line has its file.
