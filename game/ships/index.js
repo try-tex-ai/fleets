@@ -68,3 +68,4 @@
 // match: the same seed and orders must play the same match.
 
 export { default as fighter } from './fighter.js';
+export { default as mender } from './mender.js';
