@@ -17,3 +17,16 @@ export function nextRandom(holder) {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+
+// A number in [0, 1) from the seed and some whole numbers, with no state:
+// the same arguments always give the same number. Used where two mirrored
+// planets must draw the same numbers, whatever happened elsewhere first.
+export function hashRandom(seed, ...keys) {
+  let h = seedToState(seed);
+  for (const k of keys) {
+    h = Math.imul(h ^ (k | 0), 0x9e3779b1);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h ^= h >>> 13;
+  }
+  return seedToState(h) / 4294967296;
+}

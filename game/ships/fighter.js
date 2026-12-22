@@ -7,12 +7,12 @@ export default {
   about: 'The plain all-round ship, with no special ability.',
 
   stats: {
-    speed: 60,
+    speed: 50,
     health: 10,
     damage: 2,
     reload: 1,
     range: 50,
-    cost: 5,
+    cost: 12,
     capture: 1,
   },
 

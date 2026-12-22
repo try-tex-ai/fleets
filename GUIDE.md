@@ -45,12 +45,12 @@ top of the file, not stats.
 
 | stat | meaning | allowed | fighter |
 | --- | --- | --- | --- |
-| `speed` | pixels a second in flight | 10 to 300 | 60 |
+| `speed` | pixels a second in flight | 10 to 300 | 50 |
 | `health` | hit points | above 0, up to 10000 | 10 |
 | `damage` | hit points taken from the target per shot | 0 to 10000 | 2 |
 | `reload` | seconds between shots | above 0, up to 600 | 1 |
 | `range` | pixels it can shoot | 10 to 200 | 50 |
-| `cost` | production points to build one; a planet of size s makes s a second | above 0, up to 1000 | 5 |
+| `cost` | production points to build one; a planet of size s makes s a second | above 0, up to 1000 | 12 |
 | `capture` | planet strength it wears down a second while besieging | 0 to 1000 | 1 |
 
 The fighter (`game/ships/fighter.js`) is the plain ship everything is
@@ -132,7 +132,7 @@ export default {
   name: 'Mender',
   about: 'Repairs friendly ships near it every second; send it with a big fleet.',
 
-  stats: { ...fighter.stats, damage: 1, cost: 6 },
+  stats: { ...fighter.stats, damage: 1, cost: 14 },
 
   // A ring with a cross through it.
   draw(ctx, x, y, heading, colour) {
@@ -185,7 +185,7 @@ for free.
 install and no network. Run it before every push. For one file:
 `node --test test/mender.test.js`.
 
-What `test/ships.test.js` checks for every ship:
+What `test/ships.test.js` checks: the first once, the other four for every ship.
 
 1. Every file in `game/ships/` has its line in `index.js`, in exactly the
    form above, and every line has its file.

@@ -24,15 +24,18 @@
 // 3. When its planets are nearly full (they stop building), it accepts a
 //    thinner margin rather than wait for ever.
 
+import { RULES, kind, DEFAULT_KIND } from './rules/index.js';
+
 const DECIDE_EVERY = 40; // ticks between decisions, 2/3 of a second
-const SPEED = 60; // pixels a second a ship flies; for guessing arrival
+const SHIP = kind(DEFAULT_KIND).stats;
+const SPEED = SHIP.speed; // pixels a second a ship flies; for guessing arrival
 const MARGIN = 1.4; // send this many times the defenders...
 const MARGIN_FULL = 1.1; // ...or this many, once its planets are nearly full
 const EXTRA = 3; // ...plus this many ships
 const GUARD = 2; // ships each planet keeps home, plus GUARD_PER_SIZE a size
 const GUARD_PER_SIZE = 1;
-const CAPACITY_PER_SIZE = 15; // as RULES.capacityPerSize
-const BUILD_RATE = 0.2; // ships a second a planet makes per size (1 point, cost 5)
+const CAPACITY_PER_SIZE = RULES.capacityPerSize;
+const BUILD_RATE = RULES.productionPerSize / SHIP.cost; // ships a second a planet makes per size
 
 export function rival(state, side) {
   if (state.over) return [];
@@ -124,8 +127,11 @@ export function rival(state, side) {
     const need = Math.ceil(defenders * margin + EXTRA + t.size) - toMine[t.id];
     if (need <= 0) continue; // enough on the way already
     const value = t.size * (t.owner === 'neutral' ? 1 : 1.5);
-    // A small tie-break from the seed, so matches differ.
-    const jitter = (((state.seed + t.id * 31 + state.tick * 7) % 13) / 13) * 0.05;
+    // A small tie-break from the seed, so matches differ. It counts
+    // decisions, not ticks, and names a planet by its mirror pair, so both
+    // sides get the same tie-breaks on their own halves.
+    const decision = Math.floor(state.tick / DECIDE_EVERY);
+    const jitter = (((state.seed + t.twin * 31 + decision * 7) % 13) / 13) * 0.05;
     const score = value / (need + seconds * 2) + jitter * value / (need + 1);
     if (score > bestScore) [best, bestNeed, bestScore] = [t, need, score];
   }

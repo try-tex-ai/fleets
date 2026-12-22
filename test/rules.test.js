@@ -35,10 +35,10 @@ test('bigger planets build ships faster', () => {
     { x: 200, y: 550, size: 3, owner: 'blue', ships: 0 },
     { x: 1100, y: 360, size: 1, owner: 'red', ships: 1 },
   ]) });
-  const built = run(state, 60 * 20).filter((e) => e.type === 'built');
+  const built = run(state, 60 * 60).filter((e) => e.type === 'built');
   const small = built.filter((e) => e.planet === 0).length;
   const large = built.filter((e) => e.planet === 1).length;
-  assert.ok(small >= 2, `a size-1 planet built ${small} ships in 20 s`);
+  assert.ok(small >= 2, `a size-1 planet built ${small} ships in 60 s`);
   assert.ok(Math.abs(large - 3 * small) <= 1, `size 3 built ${large}, size 1 built ${small}: expected three times as many`);
   assert.equal(shipsAt(state, 1, 'blue').length, large);
   assert.ok(built.every((e) => e.kind === 'fighter'));
