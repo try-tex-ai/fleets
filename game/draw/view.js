@@ -125,12 +125,14 @@ function drawHud(ctx, state) {
   ownerMark(ctx, 'blue', 28, 26, 10);
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOUR.blue;
-  ctx.fillText(`YOU   ${bp} planets · ${bs} ships`, 48, 27);
+  ctx.fillText(`YOU   ${many(bp, 'planet')} · ${many(bs, 'ship')}`, 48, 27);
   ownerMark(ctx, 'red', WIDTH - 28, 26, 10);
   ctx.textAlign = 'right';
   ctx.fillStyle = COLOUR.red;
-  ctx.fillText(`${rs} ships · ${rp} planets   RIVAL`, WIDTH - 50, 27);
+  ctx.fillText(`${many(rs, 'ship')} · ${many(rp, 'planet')}   RIVAL`, WIDTH - 50, 27);
 }
+
+const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // A fixed starfield, from a fixed sequence: no Math.random.
 function makeStars() {
