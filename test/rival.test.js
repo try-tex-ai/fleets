@@ -3,9 +3,9 @@
 //
 // Self-play on seeds 1-20, as of this writing: all 20 end by conquest, none by
 // the time limit, between 5373 and 15107 ticks (1.5 to 4.2 minutes of game
-// time; 19 of them under 2.3). Red wins 18 of them: the rules favour red slightly
-// (the same simple script on both sides wins more often as blue, so the bias
-// depends on how a side plays, likely from the orbit directions).
+// time; 19 of them under 2.3). Red wins 18: the map is a mirror but the sides
+// orbit in opposite directions, and with this play that favours red (the
+// attentive script below, against itself, wins more often as blue).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, step, result, planetsOf, shipsAt, RULES } from '../game/rules/index.js';
