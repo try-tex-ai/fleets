@@ -1,6 +1,6 @@
 // The match: its state, and one step of it. See index.js for the API.
 
-import { nextRandom, seedToState } from './rng.js';
+import { hashRandom, nextRandom, seedToState } from './rng.js';
 import { MAPS, DEFAULT_MAP } from './maps.js';
 import { kind, DEFAULT_KIND } from './kinds.js';
 
@@ -10,9 +10,10 @@ export const NEUTRAL = 'neutral';
 
 // The numbers of the world, apart from the ships' own.
 export const RULES = {
-  // Radians a second each side circles a planet, different for each so
-  // that enemies orbiting the same planet keep passing each other.
-  orbitSpeed: { blue: 0.6, red: -0.6, neutral: 0.2 },
+  // Radians a second each side circles a planet. Red's is blue's mirrored,
+  // so that enemies orbiting the same planet keep passing each other and
+  // neither side's turn is the better one. Neutral ships hold still.
+  orbitSpeed: { blue: 0.6, red: -0.6, neutral: 0 },
   laneMin: 8, // a ship orbits this many pixels outside its planet's edge...
   laneSpread: 10, // ...plus up to this many more
   capacityPerSize: 15, // a planet stops building with this many ships per size orbiting
@@ -24,6 +25,14 @@ export const RULES = {
 };
 
 const radiusOf = (size) => 14 + 8 * size;
+
+// The lower id of a planet and its mirror twin (the planet at the same
+// height on the other side), or its own id when it has none. Twins share
+// their random numbers, so a mirrored match plays out mirrored.
+function twinOf(m, p, id) {
+  const twin = m.planets.findIndex((q) => q.x === m.width - p.x && q.y === p.y);
+  return twin < 0 ? id : Math.min(id, twin);
+}
 
 // Creates a match. `map` (a map object, see maps.js) overrides `mapName`.
 export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
@@ -57,6 +66,8 @@ export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
       progress: 0,
       strength: max,
       maxStrength: max,
+      twin: twinOf(m, p, id),
+      made: 0,
     });
   });
   const api = makeApi(state);
@@ -67,10 +78,16 @@ export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
   return state;
 }
 
+// A new ship's place in orbit and first cooldown come from the seed, the
+// planet's twin and how many ships the planet has made, and its angle is
+// mirrored on the right half: twin planets make mirrored ships.
 function spawn(state, planet, kindId, side, api) {
   const k = kind(kindId);
-  const angle = nextRandom(state) * Math.PI * 2;
-  const lane = RULES.laneMin + nextRandom(state) * RULES.laneSpread;
+  const n = planet.made++;
+  const draw = (i) => hashRandom(state.seed, planet.twin, n, i);
+  let angle = draw(0) * Math.PI * 2;
+  if (planet.x * 2 > state.width) angle = Math.PI - angle;
+  const lane = RULES.laneMin + draw(1) * RULES.laneSpread;
   const ship = {
     id: state.nextShipId++,
     kind: kindId,
@@ -79,7 +96,7 @@ function spawn(state, planet, kindId, side, api) {
     y: 0,
     heading: 0,
     hp: k.stats.health,
-    cooldown: nextRandom(state) * k.stats.reload,
+    cooldown: draw(2) * k.stats.reload,
     planet: planet.id,
     dest: null,
     angle,

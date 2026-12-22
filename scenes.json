@@ -1,5 +1,5 @@
 [
   { "name": "opening", "seed": 1, "ticks": 0, "about": "Both sides before the first move" },
-  { "name": "battle", "seed": 1, "ticks": 480, "about": "Forty-five ships from each home meet head-on in the middle, over 60 of them in range of an enemy" },
-  { "name": "capture", "seed": 1, "ticks": 705, "about": "Blue takes the small neutral planet next to its home, two ticks after it changes hands" }
+  { "name": "battle", "seed": 1, "ticks": 590, "about": "Forty-five ships from each home meet head-on in the middle, over 60 of them in range of an enemy" },
+  { "name": "capture", "seed": 1, "ticks": 667, "about": "Blue takes the small neutral planet next to its home, two ticks after it changes hands" }
 ]

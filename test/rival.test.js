@@ -1,11 +1,12 @@
-// The rival: it ends matches against itself, beats a side that does nothing,
-// loses to a simple attentive player, and repeats from its seed.
+// The rival: it ends matches against itself, fairly for both sides and in
+// three to five minutes, beats a side that does nothing, loses to a simple
+// attentive player, and repeats from its seed.
 //
-// Self-play on seeds 1-20, as of this writing: all 20 end by conquest, none by
-// the time limit, between 5373 and 15107 ticks (1.5 to 4.2 minutes of game
-// time; 19 of them under 2.3). Red wins 18: the map is a mirror but the sides
-// orbit in opposite directions, and with this play that favours red (the
-// attentive script below, against itself, wins more often as blue).
+// Self-play on seeds 1-40, as of this writing: blue wins 19 and red 21, all by
+// conquest, between 10579 and 24505 ticks (2.9 to 6.8 minutes of game time;
+// median 13559, 3.8 minutes; 35 of 40 between 3 and 5 minutes). Before the
+// rules were made a mirror (round-1/fairness) red won 34 of 40 and the median
+// was 6194 ticks, 1.7 minutes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, step, result, planetsOf, shipsAt, RULES } from '../game/rules/index.js';
@@ -48,10 +49,18 @@ function attentive(state, side) {
   return out;
 }
 
+// The rival against itself on seeds 1-40, played once and shared by the
+// tests below.
+let selfPlayed = null;
+function selfPlay() {
+  selfPlayed ??= Array.from({ length: 40 }, (_, i) => play(i + 1, rival, rival));
+  return selfPlayed;
+}
+
 test('20 matches of the rival against itself all end, most by conquest', () => {
   let conquests = 0, slowest = 0, worstMs = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const { state, result: r, msPerCall } = play(seed, rival, rival);
+    const { state, result: r, msPerCall } = selfPlay()[seed - 1];
     assert.ok(r, `seed ${seed} ended`);
     assert.ok(state.tick <= RULES.maxTicks, `seed ${seed} ended within the rules' time limit`);
     if (r.reason.includes('took every')) conquests++;
@@ -61,6 +70,24 @@ test('20 matches of the rival against itself all end, most by conquest', () => {
   console.log(`rival self-play: ${conquests} of 20 by conquest, longest ${slowest} ticks, worst ${(worstMs * 1000).toFixed(1)} µs a call`);
   assert.ok(conquests >= 15, `only ${conquests} of 20 ended by conquest`);
   assert.ok(worstMs < 1, `the rival took ${worstMs.toFixed(3)} ms a call on average`);
+});
+
+test('the rival against itself: each side wins 35% to 65% of 40 matches', () => {
+  const wins = { blue: 0, red: 0, draw: 0 };
+  for (const { result: r } of selfPlay()) wins[r.winner ?? 'draw']++;
+  console.log(`rival self-play, 40 seeds: blue ${wins.blue}, red ${wins.red}, draws ${wins.draw}`);
+  for (const side of ['blue', 'red']) {
+    assert.ok(wins[side] >= 14 && wins[side] <= 26, `${side} won ${wins[side]} of 40; the rules or the rival favour a side. Check that both sides are treated as mirror images (test/mirror.test.js)`);
+  }
+});
+
+test('the rival against itself: most matches take three to five minutes', () => {
+  const ticks = selfPlay().map((m) => m.result.tick).sort((a, b) => a - b);
+  const inRange = ticks.filter((t) => t >= 3 * 3600 && t <= 5 * 3600).length;
+  const median = ticks[ticks.length >> 1];
+  console.log(`rival self-play, 40 seeds: median ${median} ticks, ${inRange} of 40 between 3 and 5 minutes`);
+  assert.ok(median >= 3 * 3600 && median <= 5 * 3600, `the median match took ${median} ticks; it should be 10800 to 18000 (3 to 5 minutes)`);
+  assert.ok(inRange >= 24, `only ${inRange} of 40 matches took 3 to 5 minutes`);
 });
 
 test('the rival beats a side that does nothing, as either side', () => {

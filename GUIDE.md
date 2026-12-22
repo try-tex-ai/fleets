@@ -45,12 +45,12 @@ top of the file, not stats.
 
 | stat | meaning | allowed | fighter |
 | --- | --- | --- | --- |
-| `speed` | pixels a second in flight | 10 to 300 | 60 |
+| `speed` | pixels a second in flight | 10 to 300 | 50 |
 | `health` | hit points | above 0, up to 10000 | 10 |
 | `damage` | hit points taken from the target per shot | 0 to 10000 | 2 |
 | `reload` | seconds between shots | above 0, up to 600 | 1 |
 | `range` | pixels it can shoot | 10 to 200 | 50 |
-| `cost` | production points to build one; a planet of size s makes s a second | above 0, up to 1000 | 5 |
+| `cost` | production points to build one; a planet of size s makes s a second | above 0, up to 1000 | 12 |
 | `capture` | planet strength it wears down a second while besieging | 0 to 1000 | 1 |
 
 The fighter (`game/ships/fighter.js`) is the plain ship everything is
@@ -132,7 +132,7 @@ export default {
   name: 'Mender',
   about: 'Repairs friendly ships near it every second; send it with a big fleet.',
 
-  stats: { ...fighter.stats, damage: 1, cost: 6 },
+  stats: { ...fighter.stats, damage: 1, cost: 14 },
 
   // A ring with a cross through it.
   draw(ctx, x, y, heading, colour) {
@@ -176,7 +176,7 @@ Its line, added at the end of `game/ships/index.js`:
 export { default as mender } from './mender.js';
 ```
 
-Then `npm test`. Every ship listed gets four checks in `test/ships.test.js`
+Then `npm test`. Every ship listed gets five checks in `test/ships.test.js`
 for free.
 
 ## Testing
