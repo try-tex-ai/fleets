@@ -1,0 +1,10 @@
+{
+  "name": "fleets",
+  "private": true,
+  "description": "A small real-time strategy game in space, for the browser.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}
