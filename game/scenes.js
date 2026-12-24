@@ -3,7 +3,8 @@
 // the same however the rival changes. This file knows nothing of the screen:
 // test/scenes.test.js runs it in Node.
 //
-//   SCENES[name] = {about, map, orders(state) -> orders for both sides}
+//   SCENES[name] = {about, map, orders(state) -> orders for both sides, screen?}
+//   screen: 'title' to show the start screen over the map (default: play)
 //   startScene(name, seed) -> state at tick 0
 //   playScene(name, seed, ticks, onEvents?) -> state after `ticks` steps
 
@@ -39,6 +40,12 @@ export const SCENES = {
     about: 'Blue takes the small neutral planet next to its home',
     map: MIRROR,
     orders: at(0, [{ side: 'blue', from: [0], to: 3, fraction: 1 }]),
+  },
+  start: {
+    about: 'The start screen with the three difficulty buttons',
+    map: MIRROR,
+    screen: 'title',
+    orders: () => [],
   },
 };
 

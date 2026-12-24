@@ -1,26 +1,44 @@
 // The start screen and the end screen, drawn over the map.
+//
+// Buttons are {x, y, w, h} in game pixels, and each has an id:
+//   title: 'easy', 'normal', 'hard'
+//   end:   'again' (same level), then 'easy', 'normal', 'hard'
+// Every word a player needs on these screens is at least 26 px tall.
 
 import { WIDTH, HEIGHT } from '../rules/index.js';
-import { COLOUR, INK, FONT } from './colours.js';
+import { COLOUR, INK, FONT, LEVEL_COLOUR } from './colours.js';
 import { ownerMark } from './planets.js';
 
-// The one button on each screen: {x, y, w, h}.
-export const BUTTON = { x: WIDTH / 2 - 110, y: 430, w: 220, h: 60 };
+export const LEVELS = ['easy', 'normal', 'hard'];
+const LEVEL_LABEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-export function inButton(x, y) {
-  return x >= BUTTON.x && x <= BUTTON.x + BUTTON.w && y >= BUTTON.y && y <= BUTTON.y + BUTTON.h;
+const LEVEL_W = 260;
+const LEVEL_H = 110;
+const LEVEL_GAP = 40;
+const LEVEL_X0 = (WIDTH - (3 * LEVEL_W + 2 * LEVEL_GAP)) / 2;
+
+// The three level buttons along one row, at height y.
+function levelRects(y) {
+  return LEVELS.map((id, i) => [id, { x: LEVEL_X0 + i * (LEVEL_W + LEVEL_GAP), y, w: LEVEL_W, h: LEVEL_H }]);
 }
 
-function button(ctx, label, pressed, colour) {
-  const { x, y, w, h } = BUTTON;
-  ctx.fillStyle = pressed ? '#ffffff' : colour;
-  roundRect(ctx, x, y, w, h, 12);
-  ctx.fill();
-  ctx.fillStyle = '#06101c';
-  ctx.font = `800 26px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+const TITLE_Y = 380;
+const AGAIN = { x: WIDTH / 2 - 200, y: 320, w: 400, h: 100 };
+const END_LEVELS_Y = 460;
+
+// The buttons on the screen, as [id, rect] pairs.
+function rects(screen) {
+  if (screen === 'title') return levelRects(TITLE_Y);
+  if (screen === 'end') return [['again', AGAIN], ...levelRects(END_LEVELS_Y)];
+  return [];
+}
+
+// The id of the button under (x, y) on this screen, or null.
+export function buttonAt(screen, x, y) {
+  for (const [id, r] of rects(screen)) {
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return id;
+  }
+  return null;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -33,6 +51,30 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// A button: filled with colour (white while pressed); `marked` adds a white ring.
+function button(ctx, { x, y, w, h }, label, { pressed, colour, marked, size }) {
+  ctx.fillStyle = pressed ? '#ffffff' : colour;
+  roundRect(ctx, x, y, w, h, 14);
+  ctx.fill();
+  if (marked) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    roundRect(ctx, x - 6, y - 6, w + 12, h + 12, 18);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#06101c';
+  ctx.font = `800 ${size}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+}
+
+function levelButtons(ctx, rectList, ui, marked) {
+  for (const [id, r] of rectList) {
+    button(ctx, r, LEVEL_LABEL[id], { pressed: ui.pressed === id, colour: LEVEL_COLOUR[id], marked: id === marked, size: 44 });
+  }
+}
+
 export function drawTitle(ctx, ui) {
   ctx.fillStyle = 'rgba(4,6,14,0.62)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -40,20 +82,26 @@ export function drawTitle(ctx, ui) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = INK;
   ctx.font = `800 96px ${FONT}`;
-  ctx.fillText('FLEETS', WIDTH / 2, 220);
-  ctx.font = `500 22px ${FONT}`;
+  ctx.fillText('FLEETS', WIDTH / 2, 150);
+  ctx.font = `500 28px ${FONT}`;
   ctx.fillStyle = '#c4cde0';
-  ctx.fillText('Take every planet from the rival.', WIDTH / 2, 300);
-  ctx.fillText('Drag from your planets to any planet to send half their ships.', WIDTH / 2, 334);
-  ownerMark(ctx, 'blue', WIDTH / 2 - 150, 380, 11);
-  ownerMark(ctx, 'red', WIDTH / 2 + 60, 380, 11);
-  ctx.font = `700 18px ${FONT}`;
+  ctx.fillText('Take every planet from the rival.', WIDTH / 2, 240);
+  ctx.font = `600 26px ${FONT}`;
+  ctx.fillStyle = INK;
+  ctx.fillText('Drag from your planet to another: each drag sends half of its ships.', WIDTH / 2, 288);
+  ownerMark(ctx, 'blue', WIDTH / 2 - 150, 340, 11);
+  ownerMark(ctx, 'red', WIDTH / 2 + 60, 340, 11);
+  ctx.font = `700 26px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOUR.blue;
-  ctx.fillText('You', WIDTH / 2 - 128, 381);
+  ctx.fillText('You', WIDTH / 2 - 128, 341);
   ctx.fillStyle = COLOUR.red;
-  ctx.fillText('Rival', WIDTH / 2 + 82, 381);
-  button(ctx, 'Play', ui.pressed, COLOUR.blue);
+  ctx.fillText('Rival', WIDTH / 2 + 82, 341);
+  levelButtons(ctx, rects('title'), ui, null);
+  ctx.font = `500 26px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#c4cde0';
+  ctx.fillText('Press Enter for Normal.', WIDTH / 2, 550);
 }
 
 // "blue took every planet and ship of red" -> "You took every planet and ship of the rival"
@@ -62,6 +110,7 @@ export function tellReason(reason) {
   return said.charAt(0).toUpperCase() + said.slice(1) + '.';
 }
 
+// The end screen; ui.level is the level just played, and is marked.
 export function drawEnd(ctx, state, ui) {
   const over = state.over;
   const won = over.winner === 'blue';
@@ -73,24 +122,29 @@ export function drawEnd(ctx, state, ui) {
   ctx.textBaseline = 'middle';
   ctx.font = `800 104px ${FONT}`;
   ctx.fillStyle = lost ? '#ff5a3a' : won ? COLOUR.blue : INK;
-  ctx.fillText(lost ? 'DEFEAT' : won ? 'VICTORY' : 'DRAW', WIDTH / 2, 240);
+  ctx.fillText(lost ? 'DEFEAT' : won ? 'VICTORY' : 'DRAW', WIDTH / 2, 170);
   if (lost) {
     // A crack through the word.
     ctx.strokeStyle = 'rgba(40,0,4,0.95)';
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(WIDTH / 2 - 250, 225);
-    ctx.lineTo(WIDTH / 2 - 60, 250);
-    ctx.lineTo(WIDTH / 2 + 30, 228);
-    ctx.lineTo(WIDTH / 2 + 250, 258);
+    ctx.moveTo(WIDTH / 2 - 250, 155);
+    ctx.lineTo(WIDTH / 2 - 60, 180);
+    ctx.lineTo(WIDTH / 2 + 30, 158);
+    ctx.lineTo(WIDTH / 2 + 250, 188);
     ctx.stroke();
   }
-  ctx.font = `500 24px ${FONT}`;
+  ctx.font = `500 28px ${FONT}`;
   ctx.fillStyle = INK;
-  ctx.fillText(tellReason(over.reason), WIDTH / 2, 330);
+  ctx.fillText(tellReason(over.reason), WIDTH / 2, 245);
   const secs = Math.round(over.tick / 60);
-  ctx.font = `500 18px ${FONT}`;
+  ctx.font = `500 26px ${FONT}`;
   ctx.fillStyle = '#aab3c6';
-  ctx.fillText(`The match lasted ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.`, WIDTH / 2, 370);
-  button(ctx, 'Play again', ui.pressed, lost ? '#ff8a5a' : COLOUR.blue);
+  ctx.fillText(`The match lasted ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.`, WIDTH / 2, 290);
+  const [, again] = rects('end')[0];
+  button(ctx, again, 'Play again', { pressed: ui.pressed === 'again', colour: lost ? '#ff8a5a' : COLOUR.blue, marked: false, size: 40 });
+  levelButtons(ctx, rects('end').slice(1), ui, ui.level);
+  ctx.font = `500 26px ${FONT}`;
+  ctx.fillStyle = '#c4cde0';
+  ctx.fillText('Press Enter to play again.', WIDTH / 2, 610);
 }
