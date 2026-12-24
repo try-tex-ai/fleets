@@ -18,7 +18,12 @@ test('every scene in scenes.json is in game/scenes.js, and well formed', () => {
     assert.ok(Number.isSafeInteger(s.ticks) && s.ticks >= 0 && s.ticks <= 100000, `${s.name}: ticks from 0 to 100000`);
     assert.equal(typeof s.about, 'string', `${s.name}: give it 'about'`);
   }
-  for (const name of ['opening', 'battle', 'capture']) assert.ok(byName[name], `scenes.json must keep the scene '${name}'`);
+  for (const name of ['opening', 'battle', 'capture', 'start']) assert.ok(byName[name], `scenes.json must keep the scene '${name}'`);
+});
+
+test('start: opens on the title screen; the others open on play', () => {
+  assert.equal(SCENES.start.screen, 'title');
+  for (const name of ['opening', 'battle', 'capture']) assert.equal(SCENES[name].screen ?? 'play', 'play', name);
 });
 
 test('opening: both sides hold a planet and nothing has moved', () => {
