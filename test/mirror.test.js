@@ -85,3 +85,39 @@ test('a side does not gain from being listed first in the orders', () => {
   assert.equal(play(false), null);
   assert.equal(play(true), null);
 });
+
+// Shields are mirror-fair too: each side shields its own home while the
+// other attacks it, and both play out alike.
+test('shields given to both sides, mirrored, play out mirrored', () => {
+  const half = [
+    { x: 300, y: 360, size: 2, owner: 'blue', ships: 10 },
+    { x: 420, y: 160, size: 1, owner: 'blue', ships: 12 },
+  ];
+  const flip = { blue: 'red', red: 'blue', neutral: 'neutral' };
+  const map = { name: 'test', width: 1280, height: 720, planets: [...half, ...half.map((p) => ({ ...p, x: 1280 - p.x, owner: flip[p.owner] }))] };
+  const state = createMatch({ seed: 6, map, shieldRecharge: 20 });
+  const twin = twins(state);
+  const blue = {
+    0: [{ side: 'blue', from: [1], to: 2, fraction: 1 }],
+    400: [{ side: 'blue', shield: 0 }],
+    1700: [{ side: 'blue', shield: 0 }],
+  };
+  let shields = 0, died = 0;
+  while (state.tick < 3000 && !result(state)) {
+    const mine = blue[state.tick] ?? [];
+    const theirs = mine.map((o) => (o.shield === undefined ? mirrorOrder(o, twin) : { side: FLIP[o.side], shield: twin[o.shield] }));
+    for (const e of step(state, [...theirs, ...mine])) {
+      if (e.type === 'shield') shields++;
+      if (e.type === 'died') died++;
+    }
+    const wrong = asymmetry(state, twin);
+    assert.equal(wrong, null, `tick ${state.tick}: ${wrong}`);
+    for (const p of state.planets) {
+      const q = state.planets[twin[p.id]];
+      assert.deepEqual(q.shield && { ...q.shield, side: FLIP[q.shield.side] }, p.shield, `tick ${state.tick}: planet ${p.id}'s shield is not mirrored`);
+    }
+    assert.deepEqual(state.shields.red, state.shields.blue, `tick ${state.tick}: shields in hand`);
+  }
+  assert.equal(shields, 4, 'both sides raised two shields');
+  assert.ok(died > 10, 'the fleets fought under the shields');
+});
