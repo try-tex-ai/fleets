@@ -8,3 +8,12 @@
 - #8 fairness: added by the captain after #4's finding. Merged. A second commit on GUIDE.md's check count came after the first push, probably a send-back.
 - #6, #7 trial: both approved first time and closed unmerged, as the trial requires.
 - Rescues: none. A person stepped in: no.
+
+## Round 2
+- #10 BRIEF: the player's change. Merged by the captain once its checks passed.
+- #12 shield rules: merged first time.
+- #11 start screen and levels buttons: sent back once (Play again button too short), then merged.
+- #14 rival levels and shield tuning: merged.
+- #15 shields on screen: merged.
+- #13 build speed: ship-coder-luna stopped three times on "413 Payload Too Large", once after one send-back (pips too small and covered, FULL tag covered, no picture). Rescued by engine-coder, then merged.
+- Rescues: #13 → engine-coder. A person stepped in: yes, a privacy fix (no names or emails in the repo; PR #10's text edited).
