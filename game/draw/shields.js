@@ -44,27 +44,42 @@ export function shieldPath(ctx, side, x, y, apothem, part = 1) {
   if (part >= 1) ctx.closePath();
 }
 
-// A small shield icon for the HUD: filled when `fill` is 1, an outline
-// when 0, and filling from the bottom up in between.
+// A small shield icon for the HUD: filled when `fill` is 1, a dim outline
+// when 0. In between (the next shield coming back), it fills from the
+// bottom up and a bright outline runs round it clockwise from the top.
 export function shieldIcon(ctx, side, x, y, size, fill) {
+  ctx.save();
   ctx.lineJoin = 'round';
+  ctx.fillStyle = COLOUR[side];
+  ctx.strokeStyle = COLOUR[side];
+  if (fill >= 1) {
+    shieldPath(ctx, side, x, y, size);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 2;
+  shieldPath(ctx, side, x, y, size);
+  ctx.stroke();
   if (fill > 0) {
     ctx.save();
-    if (fill < 1) {
-      ctx.beginPath();
-      ctx.rect(x - size * 1.5, y + size * 1.5 - size * 3 * fill, size * 3, size * 3 * fill);
-      ctx.clip();
-      ctx.globalAlpha = 0.55;
-    }
-    ctx.fillStyle = COLOUR[side];
+    ctx.beginPath();
+    ctx.rect(x - size * 1.5, y + size * 1.5 - size * 3 * fill, size * 3, size * 3 * fill);
+    ctx.clip();
+    ctx.globalAlpha = 0.45;
     shieldPath(ctx, side, x, y, size);
     ctx.fill();
     ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    shieldPath(ctx, side, x, y, size, fill);
+    ctx.stroke();
   }
-  ctx.strokeStyle = COLOUR[side];
-  ctx.lineWidth = 2.5;
-  shieldPath(ctx, side, x, y, size);
-  ctx.stroke();
+  ctx.restore();
 }
 
 // Every shield that is up, drawn round its planet.
