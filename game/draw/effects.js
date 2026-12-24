@@ -1,11 +1,12 @@
 // Short-lived pictures of what just happened, made from step()'s events:
 // shots, deaths (a burst), captures (a flash and a ring), launches (a
-// fading line). Ages count in ticks, not the clock, so step mode draws the
+// fading line), shields ending (the mark swells and fades). Ages count in ticks, not the clock, so step mode draws the
 // same picture every time.
 
 import { COLOUR, INK } from './colours.js';
+import { shieldPath, SHIELD_GAP } from './shields.js';
 
-const LIFE = { shot: 7, died: 26, captured: 70, launch: 30, click: 12 };
+const LIFE = { shot: 7, died: 26, captured: 70, launch: 30, click: 12, shieldEnd: 24 };
 const MAX = 800;
 const TAU = Math.PI * 2;
 
@@ -30,6 +31,9 @@ export function createEffects() {
         } else if (e.type === 'launch') {
           const a = state.planets[e.from], b = state.planets[e.to];
           push({ type: 'launch', side: e.side, x: a.x, y: a.y, tx: b.x, ty: b.y, seed: 0 });
+        } else if (e.type === 'shieldEnd') {
+          const p = state.planets[e.planet];
+          push({ type: 'shieldEnd', side: e.side, x: p.x, y: p.y, tx: p.radius, ty: 0, seed: 0 });
         }
       }
     },
@@ -118,6 +122,12 @@ export function createEffects() {
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(e.x, e.y, 6 + 14 * f, 0, TAU);
+          ctx.stroke();
+        } else if (e.type === 'shieldEnd') {
+          ctx.strokeStyle = COLOUR[e.side];
+          ctx.globalAlpha = 1 - f;
+          ctx.lineWidth = 4 * (1 - f) + 1;
+          shieldPath(ctx, e.side, e.x, e.y, e.tx + SHIELD_GAP + 26 * Math.sqrt(f));
           ctx.stroke();
         }
       }

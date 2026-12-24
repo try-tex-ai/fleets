@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SCENES, playScene } from '../game/scenes.js';
-import { hostile, kind } from '../game/rules/index.js';
+import { hostile, kind, RULES } from '../game/rules/index.js';
 
 const listed = JSON.parse(readFileSync(new URL('../scenes.json', import.meta.url), 'utf8'));
 const byName = Object.fromEntries(listed.map((s) => [s.name, s]));
@@ -18,12 +18,12 @@ test('every scene in scenes.json is in game/scenes.js, and well formed', () => {
     assert.ok(Number.isSafeInteger(s.ticks) && s.ticks >= 0 && s.ticks <= 100000, `${s.name}: ticks from 0 to 100000`);
     assert.equal(typeof s.about, 'string', `${s.name}: give it 'about'`);
   }
-  for (const name of ['opening', 'battle', 'capture', 'start']) assert.ok(byName[name], `scenes.json must keep the scene '${name}'`);
+  for (const name of ['opening', 'battle', 'capture', 'start', 'shield']) assert.ok(byName[name], `scenes.json must keep the scene '${name}'`);
 });
 
 test('start: opens on the title screen; the others open on play', () => {
   assert.equal(SCENES.start.screen, 'title');
-  for (const name of ['opening', 'battle', 'capture']) assert.equal(SCENES[name].screen ?? 'play', 'play', name);
+  for (const name of ['opening', 'battle', 'capture', 'shield']) assert.equal(SCENES[name].screen ?? 'play', 'play', name);
 });
 
 test('opening: both sides hold a planet and nothing has moved', () => {
@@ -55,6 +55,22 @@ test('capture: a planet changes hands within a few ticks of the moment shown', (
     if (events.some((e) => e.type === 'captured')) when.push(state.tick);
   });
   assert.ok(when.some((t) => Math.abs(t - ticks) <= 5), `captures at ticks [${when}], none within 5 of ${ticks}`);
+});
+
+test('shield: a blue planet under attack has its shield up, and blue holds one shield fewer', () => {
+  const { seed, ticks } = byName.shield;
+  const state = playScene('shield', seed, ticks);
+  const shielded = state.planets.filter((p) => p.shield);
+  assert.equal(shielded.length, 1, 'one planet has a shield up');
+  const p = shielded[0];
+  assert.equal(p.owner, 'blue');
+  assert.equal(p.shield.side, 'blue');
+  assert.ok(p.shield.until - state.tick >= 60, 'the shield has a while left, so the mark shows clearly');
+  const at = (side) => state.ships.filter((s) => s.planet === p.id && s.side === side).length;
+  assert.ok(at('red') >= 10, `red attacks it with ${at('red')} ships in orbit`);
+  assert.ok(at('blue') >= 1, 'blue still defends it');
+  assert.equal(state.shields.blue.count, RULES.shieldStart - 1, 'the HUD shows blue one shield fewer');
+  assert.equal(state.shields.red.count, RULES.shieldStart, 'red has its shields');
 });
 
 test('a scene plays the same every time', () => {
