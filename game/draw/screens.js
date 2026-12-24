@@ -11,8 +11,10 @@ import { ownerMark } from './planets.js';
 
 export const LEVELS = ['easy', 'normal', 'hard'];
 const LEVEL_LABEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+// A line under a level's name, for the levels that need one.
+const LEVEL_NOTE = { easy: 'Rival builds slowly' };
 
-const LEVEL_W = 260;
+const LEVEL_W = 300;
 const LEVEL_H = 110;
 const LEVEL_GAP = 40;
 const LEVEL_X0 = (WIDTH - (3 * LEVEL_W + 2 * LEVEL_GAP)) / 2;
@@ -22,7 +24,7 @@ function levelRects(y) {
   return LEVELS.map((id, i) => [id, { x: LEVEL_X0 + i * (LEVEL_W + LEVEL_GAP), y, w: LEVEL_W, h: LEVEL_H }]);
 }
 
-const TITLE_Y = 380;
+const TITLE_Y = 392;
 const AGAIN = { x: WIDTH / 2 - 200, y: 320, w: 400, h: 100 };
 const END_LEVELS_Y = 460;
 
@@ -52,7 +54,8 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 // A button: filled with colour (white while pressed); `marked` adds a white ring.
-function button(ctx, { x, y, w, h }, label, { pressed, colour, marked, size }) {
+// `note`, if given, is a smaller line under the label.
+function button(ctx, { x, y, w, h }, label, { pressed, colour, marked, size, note }) {
   ctx.fillStyle = pressed ? '#ffffff' : colour;
   roundRect(ctx, x, y, w, h, 14);
   ctx.fill();
@@ -66,12 +69,19 @@ function button(ctx, { x, y, w, h }, label, { pressed, colour, marked, size }) {
   ctx.font = `800 ${size}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+  if (note) {
+    ctx.fillText(label, x + w / 2, y + h / 2 - 17);
+    ctx.fillStyle = '#06101c';
+    ctx.font = `600 26px ${FONT}`;
+    ctx.fillText(note, x + w / 2, y + h / 2 + 27);
+  } else {
+    ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+  }
 }
 
 function levelButtons(ctx, rectList, ui, marked) {
   for (const [id, r] of rectList) {
-    button(ctx, r, LEVEL_LABEL[id], { pressed: ui.pressed === id, colour: LEVEL_COLOUR[id], marked: id === marked, size: 44 });
+    button(ctx, r, LEVEL_LABEL[id], { pressed: ui.pressed === id, colour: LEVEL_COLOUR[id], marked: id === marked, size: 44, note: LEVEL_NOTE[id] });
   }
 }
 
@@ -89,14 +99,15 @@ export function drawTitle(ctx, ui) {
   ctx.font = `600 26px ${FONT}`;
   ctx.fillStyle = INK;
   ctx.fillText('Drag from your planet to another: each drag sends half of its ships.', WIDTH / 2, 288);
-  ownerMark(ctx, 'blue', WIDTH / 2 - 150, 340, 11);
-  ownerMark(ctx, 'red', WIDTH / 2 + 60, 340, 11);
+  ctx.fillText('Press and hold still on one of your planets to raise a shield.', WIDTH / 2, 320);
+  ownerMark(ctx, 'blue', WIDTH / 2 - 150, 356, 11);
+  ownerMark(ctx, 'red', WIDTH / 2 + 60, 356, 11);
   ctx.font = `700 26px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOUR.blue;
-  ctx.fillText('You', WIDTH / 2 - 128, 341);
+  ctx.fillText('You', WIDTH / 2 - 128, 357);
   ctx.fillStyle = COLOUR.red;
-  ctx.fillText('Rival', WIDTH / 2 + 82, 341);
+  ctx.fillText('Rival', WIDTH / 2 + 82, 357);
   levelButtons(ctx, rects('title'), ui, null);
   ctx.font = `500 26px ${FONT}`;
   ctx.textAlign = 'center';
