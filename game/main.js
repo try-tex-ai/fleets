@@ -146,6 +146,8 @@ if (stepMode) {
     if (last !== null) acc += Math.min(0.1, (now - last) / 1000);
     last = now;
     if (ui.screen === 'title') acc = 0;
+    // A press held still on your planet raises a shield after HOLD_MS of real time.
+    drag.update();
     while (acc >= TICK) {
       tick();
       acc -= TICK;
