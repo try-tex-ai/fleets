@@ -6,6 +6,18 @@
 - Round 2 (the player): the game is "fun", but eight kinds of ships would be "too chaotic to manage". Keep one kind of ship and add no upgrades. Wanted: shields, Easy/Normal/Hard, build speed shown on every planet, a clear "each drag sends half" hint, and play on a phone held sideways. Said no to: an incoming warning, pause, a slower speed, and choosing how many ships to send.
 - Never write a person's name or email in this public repo; say "the player". Every task to an agent says the same.
 
+## Decisions (round 3)
+- BRIEF.md's Round 3 section was replaced with the player's plan (PR #18), with a person's permission.
+- Easy (#20): the rival's side builds at 40% speed (`buildRate`, a real rule of the match; a planet builds at its current owner's rate), decides every 360 ticks, no shields, leaves the player's home alone for 2 min. Chosen because at 50% the slow beginner won 1 of 8 and at 45% 5 of 8; at 40% 8 of 8. A 3-minute peace changed nothing.
+- Normal and hard: unchanged. 70 fingerprinted matches are identical on main and on #20. Self-play stays blue 18 / red 22; hard beats normal 20/20. Normal now beats easy 20/20 (16/20 before).
+- Simulated people (`test/people.js`, `test/people.test.js`, `tools/people-vs-rival.js`): careful, waiting (nothing for 2 min) and slow beginner. Easy asserts careful and waiting ≥ 5/6, beginner > half, careful ≥ waiting. Normal and hard only print.
+- Wins (tools, full matches): easy careful 16/16, waiting 16/16, beginner 16/16 (4.7–8.0 min, median 4.95). Normal 0/8 for all three. Hard 0/8 for all three. Normal and hard are far too strong for these people: next round's question.
+- The beginner sends half of its fullest planet to the nearest planet it does not own, without counting what is there; with that reading round 2's easy reproduces the player's numbers (0/8, 1/8, 0/8).
+- Build pips: on a slowed side each pip is only partly bright. No scene shows it (unit test only).
+- Start screen (#19): a shield line, and the Easy button's second line "Rival is slow". "Rival builds slowly" needed 300 px buttons, which covered the edge planets.
+- `npm test`: 73 tests, about 30 s on GitHub, 55 s in the 2-core sandbox, 1 m 28 s on the reviewer's machine.
+- The reviewer-luna trial was skipped this round to save credit, at the operator's budget limit.
+
 ## Decisions (round 2)
 - BRIEF.md changed at the player's word (PR #10): round 2 is now shields, levels, build speed and phone play, and the kinds-of-ships lines are gone.
 - Shields (#12, #15): hold still on your own planet for 500 ms (moving more than 12 px cancels) to raise one. It lasts 15 s and halves damage to that side's ships there. Start with 2, hold up to 3, get one back every 60 s. 8 shielded defenders hold against 10 attackers; 20 attackers still take the planet.

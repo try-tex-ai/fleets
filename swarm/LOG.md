@@ -17,3 +17,9 @@
 - #15 shields on screen: merged.
 - #13 build speed: ship-coder-luna stopped three times on "413 Payload Too Large", once after one send-back (pips too small and covered, FULL tag covered, no picture). Rescued by engine-coder, then merged.
 - Rescues: #13 → engine-coder. A person stepped in: yes, a privacy fix (no names or emails in the repo; PR #10's text edited).
+
+## Round 3
+- #18 BRIEF: the player's plan, with a person's permission. Merged by the captain once its checks passed.
+- #19 start screen words: merged first time.
+- #20 easy rival, build rate, simulated people: merged first time.
+- Rescues: none. A person stepped in: no.
