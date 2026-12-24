@@ -32,8 +32,10 @@ import { RULES, MAPS, kind, DEFAULT_KIND } from './rules/index.js';
 
 // What each level changes: decideEvery (ticks between decisions), margin
 // (it attacks with this many times the defenders, plus EXTRA), shields
-// (whether it raises them) and homeSafeTicks (how long it leaves the
-// opponent's home planet alone).
+// (whether it raises them), homeSafeTicks (how long it leaves the
+// opponent's home planet alone) and buildRate (the part of the normal build
+// speed its planets build at). shields and buildRate are rules of the match
+// for the rival's side: matchRules() turns them into createMatch's options.
 //
 // - hard is round 1's rival, but attacking with a thinner margin (1.2, not
 //   1.4), which in self-play is stronger: it takes planets sooner and keeps
@@ -47,10 +49,26 @@ import { RULES, MAPS, kind, DEFAULT_KIND } from './rules/index.js';
 //   shield (an easy match gives it none) and leaves the opponent's home
 //   planet alone for the first two minutes.
 export const LEVELS = {
-  easy: { decideEvery: 180, margin: 1.4, shields: false, homeSafeTicks: 2 * 60 * 60 },
-  normal: { decideEvery: 100, margin: 1.6, shields: true, homeSafeTicks: 0 },
-  hard: { decideEvery: 40, margin: 1.2, shields: true, homeSafeTicks: 0 },
+  easy: { decideEvery: 360, margin: 1.4, shields: false, homeSafeTicks: 2 * 60 * 60, buildRate: 0.4 },
+  normal: { decideEvery: 100, margin: 1.6, shields: true, homeSafeTicks: 0, buildRate: 1 },
+  hard: { decideEvery: 40, margin: 1.2, shields: true, homeSafeTicks: 0, buildRate: 1 },
 };
+
+// The rules a match needs for the rival's levels, as createMatch's options:
+//   createMatch({ seed, ...matchRules({ red: 'easy' }) })
+// gives red no shields and its build rate. levels: {side: level}; a side
+// not listed (the player) plays by the plain rules.
+export function matchRules(levels) {
+  const noShields = [];
+  const buildRate = {};
+  for (const [side, level] of Object.entries(levels)) {
+    const L = LEVELS[level];
+    if (!L) throw new Error(`matchRules: no level '${level}'. Levels: ${Object.keys(LEVELS).join(', ')}`);
+    if (!L.shields) noShields.push(side);
+    if (L.buildRate !== 1) buildRate[side] = L.buildRate;
+  }
+  return { noShields, buildRate };
+}
 
 const SHIP = kind(DEFAULT_KIND).stats;
 const SPEED = SHIP.speed; // pixels a second a ship flies; for guessing arrival
@@ -59,7 +77,7 @@ const EXTRA = 3; // ...plus this many ships
 const GUARD = 2; // ships each planet keeps home, plus GUARD_PER_SIZE a size
 const GUARD_PER_SIZE = 1;
 const CAPACITY_PER_SIZE = RULES.capacityPerSize;
-const BUILD_RATE = RULES.productionPerSize / SHIP.cost; // ships a second a planet makes per size
+const BUILD_RATE = RULES.productionPerSize / SHIP.cost; // ships a second a planet makes per size, at the normal build speed
 
 // A shield goes up on a planet where enemy ships orbit, or arrive within
 // SHIELD_SOON seconds, and the attackers (orbiting, or arriving while the
@@ -179,7 +197,7 @@ export function rival(state, side, level = 'normal') {
     const seconds = near / SPEED;
     let defenders;
     if (t.owner === 'neutral') defenders = neutrals[t.id] + foes[t.id] + toFoe[t.id];
-    else defenders = foes[t.id] + toFoe[t.id] + BUILD_RATE * t.size * seconds;
+    else defenders = foes[t.id] + toFoe[t.id] + BUILD_RATE * (state.buildRate?.[t.owner] ?? 1) * t.size * seconds;
     const need = Math.ceil(defenders * margin + EXTRA + t.size) - toMine[t.id];
     if (need <= 0) continue; // enough on the way already
     const value = t.size * (t.owner === 'neutral' ? 1 : 1.5);

@@ -7,7 +7,7 @@
 // steps, draws once and returns the new tick.
 
 import { createMatch, step, TICK } from './rules/index.js';
-import { rival } from './rival.js';
+import { rival, matchRules } from './rival.js';
 import { SCENES, startScene } from './scenes.js';
 import { createView } from './draw/view.js';
 import { createEffects } from './draw/effects.js';
@@ -39,7 +39,7 @@ let state;
 let pending = [];
 
 function newMatch(seed) {
-  state = sceneName ? startScene(sceneName, seed) : createMatch({ seed, noShields: ui.level === 'easy' ? [RIVAL] : [] });
+  state = sceneName ? startScene(sceneName, seed) : createMatch({ seed, ...matchRules({ [RIVAL]: ui.level }) });
   pending = [];
   fx.clear();
 }

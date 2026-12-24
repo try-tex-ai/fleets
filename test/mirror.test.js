@@ -121,3 +121,18 @@ test('shields given to both sides, mirrored, play out mirrored', () => {
   assert.equal(shields, 4, 'both sides raised two shields');
   assert.ok(died > 10, 'the fleets fought under the shields');
 });
+
+// A build rate given to both sides alike (createMatch's buildRate) keeps
+// the match a mirror.
+test('the same build rate for both sides plays out mirrored', () => {
+  const state = createMatch({ seed: 2, buildRate: { blue: 0.5, red: 0.5 } });
+  const twin = twins(state);
+  let built = 0;
+  while (state.tick < 4000 && !result(state)) {
+    const blue = BLUE_SCRIPT[state.tick] ?? [];
+    built += step(state, [...blue, ...blue.map((o) => mirrorOrder(o, twin))]).filter((e) => e.type === 'built').length;
+    const wrong = asymmetry(state, twin);
+    assert.equal(wrong, null, `tick ${state.tick}: ${wrong}`);
+  }
+  assert.ok(built > 10, 'both sides built ships');
+});

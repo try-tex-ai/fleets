@@ -4,13 +4,13 @@
 //
 // Each pairing is played to the end on seeds 1-10, the stronger level once
 // as blue and once as red: 40 matches, spread over the machine's cores. As of
-// this writing hard wins 20 of 20 against normal, and normal 16 of 20 against
-// easy (easy, safe from attack early on, sometimes comes back once its two
-// minutes are up).
+// this writing hard wins 20 of 20 against normal, and normal 20 of 20 against
+// easy (16 of 20 before round 3 made easy build at 40% of the normal speed).
+// How each level fares against people is in people.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, MAPS } from '../game/rules/index.js';
-import { rival } from '../game/rival.js';
+import { createMatch, step, result, MAPS } from '../game/rules/index.js';
+import { rival, matchRules } from '../game/rival.js';
 import { playMatches } from './matches.js';
 
 const HOME_SAFE = 2 * 60 * 60; // ticks easy leaves the home planet alone
@@ -42,7 +42,6 @@ for (const [strong, weak] of PAIRS) {
 }
 
 test('easy raises no shields and leaves the opponent\'s home planet alone for two minutes', async () => {
-  let later = 0; // orders to it after two minutes: the check below looks at the right planet
   for (const g of await matches('normal', 'easy')) {
     const home = MAPS.mirror.planets.findIndex((p) => p.owner === g.side);
     const easy = g.side === 'blue' ? 'red' : 'blue';
@@ -50,10 +49,26 @@ test('easy raises no shields and leaves the opponent\'s home planet alone for tw
     for (const o of g.orders[easy]) {
       assert.equal(o.shield, undefined, `seed ${g.seed}: easy raised a shield at tick ${o.tick}`);
       if (o.tick < HOME_SAFE) assert.notEqual(o.to, home, `seed ${g.seed}: easy sent ships to the opponent's home planet ${home} at tick ${o.tick}`);
-      else if (o.to === home) later++;
     }
   }
-  assert.ok(later > 0, 'easy never attacked the opponent\'s home planet, even after two minutes');
+});
+
+// Since round 3 easy builds so slowly that against normal it seldom lives to
+// attack a home planet, so this match makes sure it does, and that the check
+// above looks at the right planet: easy (red) with a big fleet, against a
+// side that does nothing.
+test('easy attacks the opponent\'s home planet once its two minutes are up', () => {
+  const map = { ...MAPS.mirror, planets: MAPS.mirror.planets.map((p) => (p.owner === 'red' ? { ...p, ships: 60 } : p)) };
+  const home = map.planets.findIndex((p) => p.owner === 'blue');
+  const state = createMatch({ seed: 1, map, ...matchRules({ red: 'easy' }) });
+  let first = null;
+  while (first === null && state.tick < HOME_SAFE + 60 * 60 && !result(state)) {
+    const orders = rival(state, 'red', 'easy');
+    if (orders.some((o) => o.to === home)) first = state.tick;
+    step(state, orders);
+  }
+  assert.ok(first !== null, 'easy never attacked the opponent\'s home planet, even after two minutes');
+  assert.ok(first >= HOME_SAFE, `easy attacked the opponent's home planet at tick ${first}, before ${HOME_SAFE}`);
 });
 
 test('an unknown level is an error that names the levels', () => {

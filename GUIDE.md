@@ -247,6 +247,16 @@ paid for with its stats: if it wins too often, raise `cost` or lower
 `health`/`damage`; if too seldom, the opposite. Change your own ship's
 numbers, never the test or the fighter.
 
+### The rest of npm test
+
+`npm test` also runs the game's own checks, which a ship does not change:
+the rules, the rival's levels against each other (`test/levels.test.js`),
+and every level against three simulated people from `test/people.js`
+(`test/people.test.js`: a careful player, the same player waiting two
+minutes, and a slow beginner, who on easy must win). To see how people fare
+against a level with more seeds, or with a level's numbers changed for one
+run: `node tools/people-vs-rival.js easy 16 buildRate=0.5`.
+
 ## Pictures
 
 The checks on a pull request take pictures of the scenes in `scenes.json`
