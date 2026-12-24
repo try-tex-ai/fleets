@@ -12,9 +12,9 @@ import { ownerMark } from './planets.js';
 export const LEVELS = ['easy', 'normal', 'hard'];
 const LEVEL_LABEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 // A line under a level's name, for the levels that need one.
-const LEVEL_NOTE = { easy: 'Rival builds slowly' };
+const LEVEL_NOTE = { easy: 'Rival is slow' };
 
-const LEVEL_W = 300;
+const LEVEL_W = 260;
 const LEVEL_H = 110;
 const LEVEL_GAP = 40;
 const LEVEL_X0 = (WIDTH - (3 * LEVEL_W + 2 * LEVEL_GAP)) / 2;
