@@ -17,6 +17,11 @@ function withShips(map, ships) {
   return { ...map, planets: map.planets.map((p, id) => (id in ships ? { ...p, ships: ships[id] } : p)) };
 }
 
+// The mirror map with some planets' owners and ships changed: {planetId: {owner, ships}}.
+function withPlanets(map, changes) {
+  return { ...map, planets: map.planets.map((p, id) => (id in changes ? { ...p, ...changes[id] } : p)) };
+}
+
 // Orders given once, at one tick.
 const at = (tick, orders) => (state) => (state.tick === tick ? orders : []);
 
@@ -40,6 +45,14 @@ export const SCENES = {
     about: 'Blue takes the small neutral planet next to its home',
     map: MIRROR,
     orders: at(0, [{ side: 'blue', from: [0], to: 3, fraction: 1 }]),
+  },
+  shield: {
+    about: 'A shield up on a blue planet under attack',
+    map: withPlanets(MIRROR, { 3: { owner: 'blue', ships: 10 }, 7: { owner: 'red', ships: 34 } }),
+    orders: (state) => [
+      ...at(0, [{ side: 'red', from: [7], to: 3, fraction: 1 }])(state),
+      ...at(90, [{ side: 'blue', shield: 3 }])(state),
+    ],
   },
   start: {
     about: 'The start screen with the three difficulty buttons',

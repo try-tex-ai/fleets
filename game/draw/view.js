@@ -10,6 +10,7 @@ import { COLOUR, INK, SPACE, FONT } from './colours.js';
 import { drawPlanets, ownerMark } from './planets.js';
 import { drawShips } from './ships.js';
 import { drawTitle, drawEnd } from './screens.js';
+import { drawShields, shieldIcon, shieldPath, SHIELD_GAP } from './shields.js';
 
 const TAU = Math.PI * 2;
 
@@ -50,6 +51,7 @@ export function createView(canvas) {
     count(state);
     fx.drawUnder(ctx);
     drawPlanets(ctx, state, counts);
+    drawShields(ctx, state);
     if (ui.screen === 'play') drawAim(ctx, state, ui, counts);
     drawShips(ctx, state.ships);
     fx.drawOver(ctx);
@@ -89,6 +91,7 @@ function drawAim(ctx, state, ui, counts) {
     ctx.setLineDash([]);
   }
   ctx.globalAlpha = 1;
+  if (drag.hold) drawHold(ctx, state, drag.hold);
   if (target) {
     const sendsTo = drag.sources.some((id) => id !== target.id);
     ctx.strokeStyle = sendsTo ? COLOUR.blue : INK;
@@ -110,6 +113,41 @@ function drawAim(ctx, state, ui, counts) {
   }
 }
 
+// Holding still on a planet: the shield's shape fills in where it will
+// stand. When it cannot be raised, a grey broken outline instead.
+function drawHold(ctx, state, hold) {
+  if (hold.time < 0.2) return; // a quick tap or the start of a drag shows nothing
+  const p = state.planets[hold.planet];
+  const apothem = p.radius + SHIELD_GAP;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  if (hold.blocked) {
+    ctx.strokeStyle = COLOUR.neutral;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 8]);
+    shieldPath(ctx, 'blue', p.x, p.y, apothem);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = COLOUR.blue;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    shieldPath(ctx, 'blue', p.x, p.y, apothem);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    shieldPath(ctx, 'blue', p.x, p.y, apothem, hold.progress);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// The top corners: each side's planets and ships, and below them its
+// shields as three icons, the next one filling up. A side with no shields
+// at all (the easy rival) shows none. Text is 26 px, readable at half size.
+const HUD_FONT = 26;
+
 function drawHud(ctx, state) {
   let bp = 0, rp = 0, bs = 0, rs = 0;
   for (const p of state.planets) {
@@ -121,15 +159,33 @@ function drawHud(ctx, state) {
     else if (s.side === 'red') rs++;
   }
   ctx.textBaseline = 'middle';
-  ctx.font = `700 15px ${FONT}`;
-  ownerMark(ctx, 'blue', 28, 26, 10);
+  ctx.font = `700 ${HUD_FONT}px ${FONT}`;
+  ctx.lineJoin = 'round';
+  ownerMark(ctx, 'blue', 32, 32, 13);
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOUR.blue;
-  ctx.fillText(`YOU   ${many(bp, 'planet')} · ${many(bs, 'ship')}`, 48, 27);
-  ownerMark(ctx, 'red', WIDTH - 28, 26, 10);
+  ctx.fillText(`YOU  ${many(bp, 'planet')} · ${many(bs, 'ship')}`, 58, 34);
+  ownerMark(ctx, 'red', WIDTH - 32, 32, 13);
   ctx.textAlign = 'right';
   ctx.fillStyle = COLOUR.red;
-  ctx.fillText(`${many(rs, 'ship')} · ${many(rp, 'planet')}   RIVAL`, WIDTH - 50, 27);
+  ctx.fillText(`${many(rs, 'ship')} · ${many(rp, 'planet')}  RIVAL`, WIDTH - 58, 34);
+  hudShields(ctx, state, 'blue', 32, 1);
+  hudShields(ctx, state, 'red', WIDTH - 32, -1);
+}
+
+// A side's shields, from x outwards (dir 1 rightwards, -1 leftwards).
+function hudShields(ctx, state, side, x, dir) {
+  const store = state.shields?.[side];
+  if (!store || store.max === 0) return;
+  const y = 80, size = 12, gap = 36;
+  for (let i = 0; i < store.max; i++) {
+    let fill = i < store.count ? 1 : 0;
+    if (i === store.count && store.recharge > 0) fill = 1 - store.recharge / state.shieldRecharge;
+    shieldIcon(ctx, side, x + dir * i * gap, y, size, fill);
+  }
+  ctx.textAlign = dir > 0 ? 'left' : 'right';
+  ctx.fillStyle = COLOUR[side];
+  ctx.fillText('shields', x + dir * (store.max * gap - 6), y + 1);
 }
 
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
