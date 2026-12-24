@@ -23,7 +23,7 @@ function levelRects(y) {
 }
 
 const TITLE_Y = 380;
-const AGAIN = { x: WIDTH / 2 - 200, y: 330, w: 400, h: 90 };
+const AGAIN = { x: WIDTH / 2 - 200, y: 320, w: 400, h: 100 };
 const END_LEVELS_Y = 460;
 
 // The buttons on the screen, as [id, rect] pairs.
