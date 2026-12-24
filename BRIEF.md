@@ -127,9 +127,48 @@ Not in round 2, at the player's word: a warning when ships are coming, a
 pause button, a slower game speed, a choice of how many ships to send, more
 kinds of ships, upgrades.
 
-## Round 3: the player's call
+## Round 3: an Easy the player can win
 
-Whatever the player asks for.
+The player played round 2 and still struggled, even on easy, and found
+that the best strategy seemed to be to wait and build up a big fleet.
+Playing the real rules with simulated people, 8 matches each: on round 2's
+easy a careful player who attacks from the start won 0 of 8, one who waits
+two minutes first won 1 of 8, and a slow beginner won 0 of 8. Making easy
+decide more slowly, start later or attack less barely changed that. Making
+only easy's rival build ships more slowly did: at 60 percent of the normal
+speed the careful and the waiting player each won 8 of 8. The slow beginner
+still lost 8 of 8 at 60 percent, was ahead in all 8 after seven minutes at
+40 percent, and did best when easy also decided every 6 seconds and left
+the player alone for the first two minutes.
+
+1. **Easy's rival builds ships more slowly:** somewhere from 40 to 60
+   percent of the normal speed, tuned, with slower decisions and a longer
+   peace at the start if they help. A slow beginner should usually win.
+   The easy button says in a few plain words that this rival builds
+   slowly. On easy, the build speed shown on the rival's planets is the
+   true, slower one.
+2. **Attacking early on easy** works at least as well as waiting two
+   minutes and building a big fleet.
+3. **`npm test` plays every level against people,** not only the computer
+   against itself. It simulates three, from the rules alone: a careful
+   player who gives one order every 4 seconds, sends half from one or more
+   planets when that beats what is there, and defends and shields; the
+   same player who sends nothing for the first two minutes; and a slow
+   beginner who waits 15 seconds, gives one order every 7 seconds from one
+   planet at a time, and never defends. On easy it tests that the first
+   two win nearly always, that the beginner wins most matches, and that
+   attacking early wins at least as often as waiting. For normal and hard
+   it only prints the results, for the next round to act on. All of
+   `npm test` stays under a minute.
+4. **The start screen explains shields:** press and hold still on one of
+   your planets.
+
+Normal and hard stay exactly as strong as they are. Existing scenes stay.
+Words are at least 26 pixels tall in the game's own size.
+
+Not in round 3, at the player's word: new kinds of ships, upgrades, a
+pause button, a slower game speed, a warning when ships are coming, more
+maps, and a choice of how many ships to send.
 
 ## What good looks like
 
