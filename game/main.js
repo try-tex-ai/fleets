@@ -11,7 +11,7 @@ import { rival } from './rival.js';
 import { SCENES, startScene } from './scenes.js';
 import { createView } from './draw/view.js';
 import { createEffects } from './draw/effects.js';
-import { inButton } from './draw/screens.js';
+import { buttonAt } from './draw/screens.js';
 import { attachDrag } from './input/drag.js';
 
 const PLAYER = 'blue';
@@ -23,19 +23,23 @@ const stepMode = params.get('step') === '1';
 if (sceneName !== null && !SCENES[sceneName]) {
   throw new Error(`No scene '${sceneName}'. Scenes: ${Object.keys(SCENES).join(', ')}`);
 }
+// The screen a scene opens on: 'title' or 'play' (the default).
+const sceneScreen = sceneName ? (SCENES[sceneName].screen ?? 'play') : null;
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 
 const canvas = document.getElementById('game');
 const view = createView(canvas);
 const fx = createEffects();
 
-// screen: 'title' (the map behind the start), 'play', or 'end'.
-const ui = { screen: 'title', pressed: false, drag: null };
+// screen: 'title' (the map behind the start), 'play', or 'end'. level: the
+// difficulty of the match, 'easy' | 'normal' | 'hard'. pressed: the id of the
+// button held down, or null.
+const ui = { screen: 'title', level: 'normal', pressed: null, drag: null };
 let state;
 let pending = [];
 
 function newMatch(seed) {
-  state = sceneName ? startScene(sceneName, seed) : createMatch({ seed });
+  state = sceneName ? startScene(sceneName, seed) : createMatch({ seed, noShields: ui.level === 'easy' ? [RIVAL] : [] });
   pending = [];
   fx.clear();
 }
@@ -46,7 +50,7 @@ function tick() {
     let orders;
     if (sceneName) orders = SCENES[sceneName].orders(state);
     else {
-      orders = pending.concat(rival(state, RIVAL));
+      orders = pending.concat(rival(state, RIVAL, ui.level));
       pending = [];
     }
     fx.add(step(state, orders), state);
@@ -68,17 +72,24 @@ const drag = attachDrag(canvas, {
   onPress(x, y, planet) {
     if (stepMode) return;
     if (ui.screen !== 'play') {
-      if (inButton(x, y)) ui.pressed = true;
+      ui.pressed = buttonAt(ui.screen, x, y);
       return;
     }
     if (!planet || planet.owner !== PLAYER) fx.click(x, y);
   },
 });
 
-function begin() {
-  if (ui.screen === 'end') newMatch(freshSeed());
+// Start a match at a level: 'again' replays the last level, and a level name
+// starts that level.
+function choose(id) {
+  const level = id === 'again' ? ui.level : id;
+  // A new match on the end screen gets a fresh seed, as before; on the title
+  // screen the seed given in the page's address (if any) is kept.
+  const seed = ui.screen === 'end' || !Number.isSafeInteger(seedParam) ? freshSeed() : seedParam;
+  ui.level = level;
+  newMatch(seed);
   ui.screen = 'play';
-  ui.pressed = false;
+  ui.pressed = null;
 }
 
 function freshSeed() {
@@ -88,12 +99,20 @@ function freshSeed() {
 canvas.addEventListener('pointerup', (e) => {
   if (stepMode || ui.screen === 'play') return;
   const { x, y } = view.toWorld(e.clientX, e.clientY);
-  if (ui.pressed && inButton(x, y)) begin();
-  ui.pressed = false;
+  const hit = buttonAt(ui.screen, x, y);
+  if (hit !== null && hit === ui.pressed) choose(hit);
+  ui.pressed = null;
 });
+canvas.addEventListener('pointercancel', () => {
+  ui.pressed = null;
+});
+// Touch and long press must not open the browser's menu over the game.
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   if (stepMode || ui.screen === 'play') return;
-  if (e.key === 'Enter' || e.key === ' ') begin();
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  choose(ui.screen === 'title' ? 'normal' : 'again');
 });
 
 function draw() {
@@ -103,7 +122,7 @@ function draw() {
 
 if (stepMode) {
   newMatch(Number.isSafeInteger(seedParam) ? seedParam : 1);
-  ui.screen = 'play';
+  ui.screen = sceneName ? sceneScreen : 'play';
   view.resize();
   draw();
   window.fleets = {
@@ -118,7 +137,7 @@ if (stepMode) {
   };
 } else {
   newMatch(Number.isSafeInteger(seedParam) ? seedParam : freshSeed());
-  if (sceneName) ui.screen = 'play';
+  if (sceneName) ui.screen = sceneScreen;
   view.resize();
   window.addEventListener('resize', view.resize);
   let last = null;
