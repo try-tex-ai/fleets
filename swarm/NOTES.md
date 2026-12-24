@@ -28,3 +28,11 @@
 - ship-coder-luna (#6): heals 1 hp in one lump each second, below what was asked. It draws a black cross on a filled disc, which may be hard to see on the dark map. It does not test self-healing, and its tests use a stand-in API too.
 - Sent back: neither (one commit each, approved first time). The approvals were reported by the coders and do not show as GitHub reviews.
 - Both closed. #7 is the first ship of round 2.
+
+## Round 2 trial: reviewer-luna against the reviewer (PRs #11–#15, each at the commit it was first opened at)
+- #11 start screen: the reviewer sent it back because the Play again button was too short; reviewer-luna missed that. Reviewer-luna sent it back because the levels change nothing, but that was the plan: #14 made the levels work. It did not look at the pictures because the PR had moved past that commit.
+- #12 shield rules: both approved.
+- #13 build speed: both found the pips too small and the FULL tag unclear. Only the reviewer found the FULL tag covered and no picture of a full planet.
+- #14 rival levels: the reviewer approved. Reviewer-luna sent it back because the browser never passes the level, which was #11's part.
+- #15 shields on screen: reviewer-luna approved. A second commit after opening (the next shield's icon shows its recharge) was probably a send-back from the reviewer.
+- Verdict: the reviewer is better for now. Reviewer-luna judges each PR alone, so it sends back work that was split across PRs on purpose, and it skips the pictures. If it reviews again, its task should say which other PRs carry the rest of the work, and that it may use main's pictures.
