@@ -1,16 +1,19 @@
-// The rival: it ends matches against itself, fairly for both sides and in
-// three to five minutes, beats a side that does nothing, loses to a simple
-// attentive player, and repeats from its seed.
+// The rival on its default level, normal: it ends matches against itself,
+// fairly for both sides and in three to five minutes, beats a side that does
+// nothing, loses to a simple attentive player, and repeats from its seed.
+// The levels against each other are in levels.test.js.
 //
-// Self-play on seeds 1-40, as of this writing: blue wins 19 and red 21, all by
-// conquest, between 10579 and 24505 ticks (2.9 to 6.8 minutes of game time;
-// median 13559, 3.8 minutes; 35 of 40 between 3 and 5 minutes). Before the
-// rules were made a mirror (round-1/fairness) red won 34 of 40 and the median
-// was 6194 ticks, 1.7 minutes.
+// Self-play on seeds 1-40 (normal, with shields), as of this writing: blue
+// wins 18 and red 22, all by conquest, at most 23281 ticks (6.5 minutes of
+// game time; median 13564, 3.8 minutes; 34 of 40 between 3 and 5 minutes).
+// Round 1's rival (no levels, no shields) gave blue 19, red 21, median 13559.
+// Before the rules were made a mirror (round-1/fairness) red won 34 of 40 and
+// the median was 6194 ticks, 1.7 minutes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, step, result, planetsOf, shipsAt, RULES } from '../game/rules/index.js';
 import { rival } from '../game/rival.js';
+import { playMatches } from './matches.js';
 
 function play(seed, blue, red) {
   const state = createMatch({ seed });
@@ -49,18 +52,19 @@ function attentive(state, side) {
   return out;
 }
 
-// The rival against itself on seeds 1-40, played once and shared by the
-// tests below.
+// The rival against itself on seeds 1-40, played once (on several cores)
+// and shared by the tests below.
 let selfPlayed = null;
 function selfPlay() {
-  selfPlayed ??= Array.from({ length: 40 }, (_, i) => play(i + 1, rival, rival));
+  selfPlayed ??= playMatches(Array.from({ length: 40 }, (_, i) => ({ seed: i + 1 })));
   return selfPlayed;
 }
 
-test('20 matches of the rival against itself all end, most by conquest', () => {
+test('20 matches of the rival against itself all end, most by conquest', async () => {
+  const games = await selfPlay();
   let conquests = 0, slowest = 0, worstMs = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const { state, result: r, msPerCall } = selfPlay()[seed - 1];
+    const { state, result: r, msPerCall } = games[seed - 1];
     assert.ok(r, `seed ${seed} ended`);
     assert.ok(state.tick <= RULES.maxTicks, `seed ${seed} ended within the rules' time limit`);
     if (r.reason.includes('took every')) conquests++;
@@ -72,17 +76,17 @@ test('20 matches of the rival against itself all end, most by conquest', () => {
   assert.ok(worstMs < 1, `the rival took ${worstMs.toFixed(3)} ms a call on average`);
 });
 
-test('the rival against itself: each side wins 35% to 65% of 40 matches', () => {
+test('the rival against itself: each side wins 35% to 65% of 40 matches', async () => {
   const wins = { blue: 0, red: 0, draw: 0 };
-  for (const { result: r } of selfPlay()) wins[r.winner ?? 'draw']++;
+  for (const { result: r } of await selfPlay()) wins[r.winner ?? 'draw']++;
   console.log(`rival self-play, 40 seeds: blue ${wins.blue}, red ${wins.red}, draws ${wins.draw}`);
   for (const side of ['blue', 'red']) {
     assert.ok(wins[side] >= 14 && wins[side] <= 26, `${side} won ${wins[side]} of 40; the rules or the rival favour a side. Check that both sides are treated as mirror images (test/mirror.test.js)`);
   }
 });
 
-test('the rival against itself: most matches take three to five minutes', () => {
-  const ticks = selfPlay().map((m) => m.result.tick).sort((a, b) => a - b);
+test('the rival against itself: most matches take three to five minutes', async () => {
+  const ticks = (await selfPlay()).map((m) => m.result.tick).sort((a, b) => a - b);
   const inRange = ticks.filter((t) => t >= 3 * 3600 && t <= 5 * 3600).length;
   const median = ticks[ticks.length >> 1];
   console.log(`rival self-play, 40 seeds: median ${median} ticks, ${inRange} of 40 between 3 and 5 minutes`);
@@ -108,8 +112,8 @@ test('the rival is beatable: an attentive script wins on some seeds', () => {
   assert.ok(wins.length >= 1, 'the attentive script never beat the rival; make the rival weaker');
 });
 
-test('the same seed gives the same self-play match twice', () => {
-  const a = play(5, rival, rival).state;
+test('the same seed gives the same self-play match twice', async () => {
+  const a = (await selfPlay())[4].state; // seed 5, played once already, in a worker
   const b = play(5, rival, rival).state;
   assert.equal(JSON.stringify(a), JSON.stringify(b));
 });
