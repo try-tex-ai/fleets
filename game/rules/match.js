@@ -40,13 +40,17 @@ function twinOf(m, p, id) {
 }
 
 // Creates a match. `map` (a map object, see maps.js) overrides `mapName`.
-export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map, noShields = [], shieldRecharge = RULES.shieldRecharge } = {}) {
+export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map, noShields = [], shieldRecharge = RULES.shieldRecharge, buildRate = {} } = {}) {
   const m = map ?? MAPS[mapName];
   if (!m) throw new Error(`No map '${mapName}'. Maps: ${Object.keys(MAPS).join(', ')}`);
   if (!Array.isArray(noShields) || noShields.some((side) => !SIDES.includes(side))) {
     throw new Error(`noShields must be a list of sides (${SIDES.join(', ')}), not ${JSON.stringify(noShields)}`);
   }
   if (!(shieldRecharge > 0)) throw new Error(`shieldRecharge must be a number of seconds above 0, not ${shieldRecharge}`);
+  if (typeof buildRate !== 'object' || buildRate === null || Object.keys(buildRate).some((side) => !SIDES.includes(side))
+    || Object.values(buildRate).some((r) => !(r > 0 && r <= 1))) {
+    throw new Error(`buildRate must be {side: part of the normal build speed, above 0 and up to 1}, as {red: 0.5}, not ${JSON.stringify(buildRate)}`);
+  }
   const rechargeTicks = Math.max(1, Math.round(shieldRecharge / TICK));
   const state = {
     seed,
@@ -62,8 +66,10 @@ export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map, noShields = 
     over: null,
     shieldRecharge: rechargeTicks,
     shields: {},
+    buildRate: {},
   };
   for (const side of SIDES) {
+    state.buildRate[side] = buildRate[side] ?? 1;
     const max = noShields.includes(side) ? 0 : RULES.shieldMax;
     const count = Math.min(max, RULES.shieldStart);
     state.shields[side] = { count, max, recharge: count < max ? rechargeTicks : 0 };
@@ -320,7 +326,7 @@ function produce(state, api) {
   for (const planet of state.planets) {
     if (!SIDES.includes(planet.owner)) continue;
     if ((counts[planet.id]?.[planet.owner] ?? 0) >= RULES.capacityPerSize * planet.size) continue;
-    planet.progress += RULES.productionPerSize * planet.size * TICK;
+    planet.progress += RULES.productionPerSize * planet.size * state.buildRate[planet.owner] * TICK;
     const cost = kind(planet.build).stats.cost;
     if (planet.progress >= cost - 1e-9) {
       planet.progress -= cost;

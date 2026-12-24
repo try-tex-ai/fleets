@@ -7,11 +7,14 @@
 //   const events = step(state, [{ side: 'blue', from: [0], to: 3, fraction: 0.5 }]);
 //   result(state);   // null, or {winner, loser, reason, tick}
 //
-// createMatch({seed, mapName, map, noShields, shieldRecharge}) -> state
+// createMatch({seed, mapName, map, noShields, shieldRecharge, buildRate}) -> state
 //   map (a map object, see maps.js) overrides mapName. Default map: 'mirror'.
 //   noShields: ['red'] gives the listed sides no shields and no recharge,
 //   ever (the easy rival). shieldRecharge: seconds for one shield to come
-//   back in this match, instead of RULES.shieldRecharge.
+//   back in this match, instead of RULES.shieldRecharge. buildRate: {red: 0.5}
+//   makes the planets a side owns build at that part (above 0, up to 1) of the
+//   normal speed, for the whole match (the easy rival); a side not listed
+//   builds at 1. A planet builds at the rate of the side that owns it now.
 //
 // step(state, orders) -> events
 //   Applies the orders, then advances one tick. Changes state in place. The
@@ -50,6 +53,8 @@
 //            most it can hold (0 with noShields), and ticks until the next
 //            comes back (0 when full)
 //   shieldRecharge: ticks for one shield to come back in this match
+//   buildRate: {blue, red}  part of the normal build speed each side's planets
+//            build at (1 unless createMatch was given less)
 //   ships:   [{id, kind, side, x, y, heading, hp, planet (id it orbits, or
 //              null in flight), dest (id it flies to, or null), hidden, ...}]
 //
