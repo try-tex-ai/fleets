@@ -22,6 +22,11 @@ export const RULES = {
   capturedStrength: 0.25, // part of its strength a planet has just after changing hands
   productionPerSize: 1, // production points a second per size
   maxTicks: 60 * 60 * 10, // after ten minutes the side holding more wins
+  shieldSeconds: 15, // how long a shield stays up on a planet
+  shieldDamage: 0.5, // part of the damage a shielded side's ships orbiting that planet take
+  shieldStart: 2, // shields each side has at the start
+  shieldMax: 3, // most shields a side can hold
+  shieldRecharge: 60, // seconds for one shield to come back, while below shieldMax
 };
 
 const radiusOf = (size) => 14 + 8 * size;
@@ -35,9 +40,14 @@ function twinOf(m, p, id) {
 }
 
 // Creates a match. `map` (a map object, see maps.js) overrides `mapName`.
-export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
+export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map, noShields = [], shieldRecharge = RULES.shieldRecharge } = {}) {
   const m = map ?? MAPS[mapName];
   if (!m) throw new Error(`No map '${mapName}'. Maps: ${Object.keys(MAPS).join(', ')}`);
+  if (!Array.isArray(noShields) || noShields.some((side) => !SIDES.includes(side))) {
+    throw new Error(`noShields must be a list of sides (${SIDES.join(', ')}), not ${JSON.stringify(noShields)}`);
+  }
+  if (!(shieldRecharge > 0)) throw new Error(`shieldRecharge must be a number of seconds above 0, not ${shieldRecharge}`);
+  const rechargeTicks = Math.max(1, Math.round(shieldRecharge / TICK));
   const state = {
     seed,
     tick: 0,
@@ -50,7 +60,14 @@ export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
     nextShipId: 1,
     events: [],
     over: null,
+    shieldRecharge: rechargeTicks,
+    shields: {},
   };
+  for (const side of SIDES) {
+    const max = noShields.includes(side) ? 0 : RULES.shieldMax;
+    const count = Math.min(max, RULES.shieldStart);
+    state.shields[side] = { count, max, recharge: count < max ? rechargeTicks : 0 };
+  }
   m.planets.forEach((p, id) => {
     const build = p.build ?? DEFAULT_KIND;
     kind(build);
@@ -68,6 +85,7 @@ export function createMatch({ seed = 1, mapName = DEFAULT_MAP, map } = {}) {
       maxStrength: max,
       twin: twinOf(m, p, id),
       made: 0,
+      shield: null,
     });
   });
   const api = makeApi(state);
@@ -192,8 +210,8 @@ function makeApi(state) {
   return api;
 }
 
-// Takes `amount` from target's health, after its onDamaged hook. In a
-// volley this lands even on a ship another shot of the same tick finished.
+// Takes `amount` from target's health, after its onDamaged hook and then
+// its planet's shield, if its side has one up there. In a volley this lands even on a ship another shot of the same tick finished.
 function hurt(state, api, target, amount, source) {
   const onDamaged = kind(target.kind).hooks?.onDamaged;
   if (onDamaged) {
@@ -201,6 +219,7 @@ function hurt(state, api, target, amount, source) {
     if (typeof changed === 'number') amount = changed;
   }
   amount = Math.max(0, amount);
+  if (target.planet !== null && state.planets[target.planet].shield?.side === target.side) amount *= RULES.shieldDamage;
   target.hp -= amount;
   return amount;
 }
@@ -214,7 +233,11 @@ export function step(state, orders = []) {
   if (state.over) return state.events;
   const api = makeApi(state);
 
-  for (const order of orders) send(state, order);
+  for (const order of orders) {
+    if (order?.shield !== undefined) raiseShield(state, order);
+    else send(state, order);
+  }
+  tickShields(state);
   produce(state, api);
 
   api.cells = buildGrid(state.ships);
@@ -255,6 +278,40 @@ function send(state, order) {
       ship.heading = Math.atan2(to.y - ship.y, to.x - ship.x);
     }
     state.events.push({ type: 'launch', side: order.side, from: planet.id, to: to.id, count, ships: sent.map((s) => s.id) });
+  }
+}
+
+// Order: {side, shield: planetId}. Raises a shield on that planet for
+// RULES.shieldSeconds, if `side` owns it, has a shield left, and the planet
+// has none up.
+function raiseShield(state, order) {
+  const planet = state.planets[order.shield];
+  const store = state.shields[order.side];
+  if (!planet || !store || planet.owner !== order.side || store.count <= 0 || planet.shield) return;
+  if (store.count >= store.max) store.recharge = state.shieldRecharge;
+  store.count--;
+  planet.shield = { side: order.side, until: state.tick + Math.round(RULES.shieldSeconds / TICK) };
+  state.events.push({ type: 'shield', planet: planet.id, side: order.side, until: planet.shield.until });
+}
+
+function endShield(state, planet) {
+  state.events.push({ type: 'shieldEnd', planet: planet.id, side: planet.shield.side });
+  planet.shield = null;
+}
+
+// Shields whose time is up end; a side below its most gets one back every
+// state.shieldRecharge ticks.
+function tickShields(state) {
+  for (const planet of state.planets) {
+    if (planet.shield && state.tick >= planet.shield.until) endShield(state, planet);
+  }
+  for (const side of SIDES) {
+    const store = state.shields[side];
+    if (store.count >= store.max) continue;
+    if (--store.recharge > 0) continue;
+    store.count++;
+    store.recharge = store.count < store.max ? state.shieldRecharge : 0;
+    state.events.push({ type: 'shieldBack', side, count: store.count });
   }
 }
 
@@ -386,6 +443,7 @@ function siege(state) {
       planet.strength = planet.maxStrength * RULES.capturedStrength;
       planet.progress = 0;
       state.events.push({ type: 'captured', planet: planet.id, from: was, to: planet.owner });
+      if (planet.shield) endShield(state, planet);
     }
   }
 }

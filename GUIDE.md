@@ -78,7 +78,7 @@ Each is optional and is called as `hook(ship, ..., api)`:
 | `onSpawn(ship, api)` | just built, or placed at the start | nothing |
 | `onTick(ship, api)` | every tick (1/60 s), before it moves | nothing |
 | `onFire(ship, target, damage, api)` | it shoots `target` for `damage` | a number to deal instead, or nothing to keep it |
-| `onDamaged(ship, amount, source, api)` | it is about to lose `amount`; `source` is a ship or null | a number to take instead, or nothing to keep it |
+| `onDamaged(ship, amount, source, api)` | it is about to lose `amount`; `source` is a ship or null. A shield on the planet it orbits then halves what it returns | a number to take instead, or nothing to keep it |
 | `onArrive(ship, planet, api)` | it reached the planet it was sent to | nothing |
 | `onDeath(ship, api)` | its health reached 0; it is removed after | nothing |
 
