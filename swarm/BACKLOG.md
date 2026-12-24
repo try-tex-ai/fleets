@@ -1,5 +1,6 @@
 # Backlog
 
-- Round 2: eight kinds of ships (BRIEF.md). The first is the Mender from trial PR #7 (haiku's). Each ship's test should play it in a real match, not only through a stand-in API.
-- Round 2: keep `npm test` under a minute with the 8 × 30 balance matches. It takes about 40 s now.
-- Someone should play a match by hand in a browser: dragging, sending from several planets, the end screen, play again.
+- Someone should play a match by hand in a browser or on a phone: dragging, hold-to-shield, the level buttons, the end screen, play again. No agent has; only the scene pictures were seen.
+- A scene with a FULL planet. No picture shows the FULL tag yet.
+- Have the rival use shields more often, so that the recharge time matters; then tune it again.
+- Keep `npm test` under a minute. It takes about 48 s now.

@@ -1,7 +1,19 @@
 # Notes
 
 ## Player
-- Round 1 request (cliff@meetglen.ai): "Build round 1 of BRIEF.md." No likes or dislikes said yet.
+- Round 1 request (the player): "Build round 1 of BRIEF.md." No likes or dislikes said yet.
+
+- Round 2 (the player): the game is "fun", but eight kinds of ships would be "too chaotic to manage". Keep one kind of ship and add no upgrades. Wanted: shields, Easy/Normal/Hard, build speed shown on every planet, a clear "each drag sends half" hint, and play on a phone held sideways. Said no to: an incoming warning, pause, a slower speed, and choosing how many ships to send.
+- Never write a person's name or email in this public repo; say "the player". Every task to an agent says the same.
+
+## Decisions (round 2)
+- BRIEF.md changed at the player's word (PR #10): round 2 is now shields, levels, build speed and phone play, and the kinds-of-ships lines are gone.
+- Shields (#12, #15): hold still on your own planet for 500 ms (moving more than 12 px cancels) to raise one. It lasts 15 s and halves damage to that side's ships there. Start with 2, hold up to 3, get one back every 60 s. 8 shielded defenders hold against 10 attackers; 20 attackers still take the planet.
+- Recharge tuning (`tools/tune-shields.js`): 45, 60 and 90 s gave the same gap at 3 min (0.463) and nearly the same match lengths (47, 48 and 48 of 60 lasting 3–5 min). Kept 60 s. It barely matters because the rival raises about one shield a match.
+- Levels (#14): easy decides every 180 ticks, has no shields and leaves your home alone until 2 min. Normal decides every 100 ticks. Hard decides every 40 ticks and uses shields. Tests: hard beats normal 20/20 and normal beats easy 16/20. At normal, self-play is blue 18 / red 22.
+- Build speed (#13): 1–3 pips under each planet, and a solid FULL tag when the planet is full.
+- Phone: text is at least 26 px at game size and buttons are at least 100 px tall. The scenes now include `start` and `shield`.
+- `npm test`: 62 tests, about 48 s locally and 38 s on GitHub.
 
 ## Decisions (round 1)
 - Layout: rules in `game/rules/` (API at the top of `game/rules/index.js`), ships in `game/ships/`, rival in `game/rival.js`, screen in `game/main.js`, `game/draw/`, `game/input/`, scenes scripted in `game/scenes.js`. Scenes use fixed scripted orders, never the rival, so they never change when the rival does.
