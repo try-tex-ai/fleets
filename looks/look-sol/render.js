@@ -1,6 +1,6 @@
 const TAU = Math.PI * 2;
 const colors = {
-  blue: { light: '#93f8ff', rgb: '65,222,255', metal: '#287d9e', shade: '#10283c' },
+  blue: { light: '#93f8ff', rgb: '65,222,255', metal: '#549cba', shade: '#10283c' },
   red: { light: '#ffd2a0', rgb: '255,113,68', metal: '#ac4e3b', shade: '#401d29' },
   neutral: { light: '#d8dcec', rgb: '169,177,202', metal: '#686e80', shade: '#272937' },
 };
@@ -156,7 +156,7 @@ function hull(side) {
     polygon(c, [[-12,-3],[-8,-6.5],[9,-6.5],[12,-4.5],[12,-2.6],
       [4,-2.1],[4,2.1],[12,2.6],[12,4.5],[9,6.5],[-8,6.5],[-12,3]], alloy);
     plate(c, -7, -5.6, 16, .8, light);
-    plate(c, -6, 4.2, 14, .7, metal);
+    plate(c, -6, 4.2, 15, .85, '#f19672');
     polygon(c, [[-9,-2.3],[-5,-3.5],[2,-2.7],[5,0],[2,2.7],[-8,2.8]], shade);
     plate(c, -4, -1.4, 6, 1.5, light);
     plate(c, 6, -3.8, 5, 1, '#fff2d7');
@@ -168,9 +168,11 @@ function hull(side) {
       [6,3],[-5,3.6],[-10,2.5]], alloy);
     plate(c, -7, -5.1, 4, 10.2, shade);
     for (const y of [-6.5, 3.5]) {
-      polygon(c, [[-12,y+.6],[-10,y],[-3,y],[-1,y+1.3],[-3,y+3],[-12,y+3]], alloy);
+      polygon(c, [[-12,y+.45],[-10,y],[-2,y],[-.3,y+1.5],[-2.4,y+3.65],[-12,y+3.65]], alloy);
       plate(c, -12, y+.74, 2.1, 1.6, light);
-      plate(c, -9, y+.28, 4.8, .55, light);
+      plate(c, -9, y+.28, 6, .72, light);
+      plate(c, -9.4, y+1.4, 1.15, 1.7, shade);
+      plate(c, -7.3, y+1.4, 1.15, 1.7, shade);
     }
     polygon(c, [[-3,-2.5],[3,-2.5],[7,-1.1],[6,.8],[-3,.8]], '#132536');
     plate(c, -.5, -2.05, 4.8, 1.1, light);
@@ -180,16 +182,33 @@ function hull(side) {
   return c.canvas;
 }
 
-function exhaust(c, ship, tick) {
-  const { rgb, light } = colors[ship.side];
-  const length = (ship.planet === null ? 33 : 18) + 5 * hash(ship.id + (tick >> 2) * 173);
-  const g = c.createLinearGradient(-10, 0, -10 - length, 0);
+function plume(side) {
+  const { rgb, light } = colors[side];
+  const c = surface(192, 60);
+  c.scale(6, 6);
+  c.translate(31, 5);
+  const g = c.createLinearGradient(0, 0, -30, 0);
   g.addColorStop(0, light);
-  g.addColorStop(.24, `rgba(${rgb},.54)`);
+  g.addColorStop(.18, `rgba(${rgb},.58)`);
+  g.addColorStop(.5, `rgba(${rgb},.19)`);
   g.addColorStop(1, `rgba(${rgb},0)`);
-  for (const y of ship.side === 'red' ? [0] : [-4.6, 4.6]) {
-    polygon(c, [[-10,y-1.3],[-19,y-1.1],[-10-length,y+.6],[-18,y+1.1],[-10,y+1.3]], g);
+  glow(c, -.9, 0, 4.8, rgb, .54);
+  polygon(c, [[1,-.75],[-4,-1.05],[-30,0],[-8,.73],[1,.75]], g);
+  return c.canvas;
+}
+
+function exhaust(c, ship, tick, image) {
+  const phase = tick * .36 + ship.id * 1.7;
+  const length = (ship.planet === null ? 25 : 15) + 2.5 * Math.sin(phase);
+  c.globalAlpha = .82 + .16 * Math.sin(phase * .83);
+  const x = -11.6 - length * 31 / 32;
+  if (ship.side === 'red') {
+    c.drawImage(image, x, -4.25, length, 8.5);
+  } else {
+    c.drawImage(image, x, -8.5, length, 7.2);
+    c.drawImage(image, x, 1, length, 7.2);
   }
+  c.globalAlpha = 1;
 }
 
 function orbit(c, p) {
@@ -241,13 +260,13 @@ function rings(c, p, near) {
   c.restore();
 }
 
-function label(c, p, count) {
-  const { light, rgb } = colors[p.owner];
-  const x = p.x, y = p.y;
-  if (p.shield) {
+function label(c, p, count, side = p.owner, offset = 0) {
+  const { light, rgb } = colors[side];
+  const x = p.x, y = p.y + offset;
+  if (p.shield && side === p.owner) {
     c.lineWidth = 2.3;
     c.strokeStyle = light;
-    disc(c, x, y, p.radius + 18);
+    disc(c, p.x, p.y, p.radius + 18);
     c.stroke();
   }
   const w = count >= 100 ? 86 : 66;
@@ -255,13 +274,13 @@ function label(c, p, count) {
   c.strokeStyle = `rgba(${rgb},.75)`;
   c.lineWidth = 1.15;
   c.beginPath();
-  c.roundRect(x - w / 2, y - 16, w, 32, p.owner === 'blue' ? 16 : p.owner === 'red' ? 3 : 8);
+  c.roundRect(x - w / 2, y - 16, w, 32, side === 'blue' ? 16 : side === 'red' ? 3 : 8);
   c.fill();
   c.stroke();
   const marker = x - w / 2 + 11;
-  if (p.owner === 'red') polygon(c, [[marker,y-5],[marker+5,y],[marker,y+5],[marker-5,y]], light);
+  if (side === 'red') polygon(c, [[marker,y-5],[marker+5,y],[marker,y+5],[marker-5,y]], light);
   else {
-    disc(c, marker, y, p.owner === 'blue' ? 4.2 : 2.6);
+    disc(c, marker, y, side === 'blue' ? 4.2 : 2.6);
     c.fillStyle = light;
     c.fill();
   }
@@ -332,6 +351,7 @@ export function makeRenderer(canvas, planets) {
   const c = canvas.getContext('2d', { alpha: false });
   const background = sky();
   const globes = planets.map(p => globe(p.id));
+  const plumes = Object.fromEntries(Object.keys(colors).map(side => [side, plume(side)]));
   const hulls = Object.fromEntries(Object.keys(colors).map(side => [side, hull(side)]));
   return (state, [left, top, width], effects) => {
     const box = canvas.getBoundingClientRect();
@@ -346,15 +366,15 @@ export function makeRenderer(canvas, planets) {
     c.drawImage(background, 0, 0);
     for (const p of state.planets) planet(c, p, globes[p.id]);
 
-    const counts = state.planets.map(() => 0);
+    const counts = state.planets.map(() => ({ blue: 0, red: 0, neutral: 0 }));
     for (const s of state.ships) {
-      if (s.planet !== null && s.side === state.planets[s.planet].owner) counts[s.planet]++;
+      if (s.planet !== null) counts[s.planet][s.side]++;
       if (s.hidden || s.x < left - 55 || s.x > left + width + 55
           || s.y < top - 55 || s.y > top + width * 9 / 16 + 55) continue;
       c.save();
       c.translate(s.x, s.y);
       c.rotate(s.heading);
-      exhaust(c, s, state.tick);
+      exhaust(c, s, state.tick, plumes[s.side]);
       c.drawImage(hulls[s.side], -12, -6.5, 24, 13);
       c.restore();
     }
@@ -362,6 +382,11 @@ export function makeRenderer(canvas, planets) {
     c.globalCompositeOperation = 'lighter';
     for (const e of effects) fire(c, e, state.tick - e.tick, state.planets);
     c.globalCompositeOperation = 'source-over';
-    for (const p of state.planets) label(c, p, counts[p.id]);
+    for (const p of state.planets) {
+      const count = counts[p.id];
+      const attackers = Object.keys(count).filter(side => side !== p.owner && count[side] > 0);
+      label(c, p, count[p.owner]);
+      for (const [i, side] of attackers.entries()) label(c, p, count[side], side, 35 + i * 35);
+    }
   };
 }
