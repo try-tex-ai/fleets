@@ -260,16 +260,45 @@ function rings(c, p, near) {
   c.restore();
 }
 
+// Draw the scoreboard numerals as strokes so the replay carries its own glyphs.
+const digits = [
+  'M 3 0 H 9 Q 12 0 12 4 V 18 Q 12 22 9 22 H 3 Q 0 22 0 18 V 4 Q 0 0 3 0 Z',
+  'M 2 4 L 6 0 V 22 M 1 22 H 11',
+  'M 0 4 Q 0 0 4 0 H 8 Q 12 0 12 4 V 7 Q 12 9 9 11 L 0 19 V 22 H 12',
+  'M 0 2 Q 2 0 5 0 H 8 Q 12 0 12 4 V 6 Q 12 10 7 10 H 4 M 7 10 Q 12 10 12 14 V 18 Q 12 22 8 22 H 4 Q 1 22 0 20',
+  'M 9 0 L 0 14 V 16 H 12 M 10 7 V 22',
+  'M 12 0 H 1 V 10 H 8 Q 12 10 12 14 V 18 Q 12 22 8 22 H 4 Q 1 22 0 20',
+  'M 11 1 Q 0 -2 0 9 V 18 Q 0 22 4 22 H 8 Q 12 22 12 18 V 14 Q 12 10 8 10 H 4 Q 1 10 0 13',
+  'M 0 0 H 12 V 3 L 4 22',
+  'M 4 10 Q 0 10 0 6 V 4 Q 0 0 4 0 H 8 Q 12 0 12 4 V 6 Q 12 10 8 10 H 4 Q 0 10 0 14 V 18 Q 0 22 4 22 H 8 Q 12 22 12 18 V 14 Q 12 10 8 10',
+  'M 1 21 Q 12 25 12 13 V 4 Q 12 0 8 0 H 4 Q 0 0 0 4 V 8 Q 0 12 4 12 H 8 Q 11 12 12 9',
+].map(path => new Path2D(path));
+
+function drawNumber(c, number, x, y) {
+  const characters = String(number);
+  c.save();
+  c.translate(x - (characters.length * 17 - 5) / 2, y - 11);
+  c.strokeStyle = '#f7f8ff';
+  c.lineWidth = 3.2;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (const digit of characters) {
+    c.stroke(digits[digit]);
+    c.translate(17, 0);
+  }
+  c.restore();
+}
+
 function label(c, p, count, side = p.owner, offset = 0) {
   const { light, rgb } = colors[side];
-  const x = p.x, y = p.y + offset;
+  const x = p.x + offset, y = p.y - p.radius - 19;
   if (p.shield && side === p.owner) {
     c.lineWidth = 2.3;
     c.strokeStyle = light;
     disc(c, p.x, p.y, p.radius + 18);
     c.stroke();
   }
-  const w = count >= 100 ? 86 : 66;
+  const w = count >= 100 ? 78 : 61;
   c.fillStyle = 'rgba(6,9,19,.92)';
   c.strokeStyle = `rgba(${rgb},.75)`;
   c.lineWidth = 1.15;
@@ -284,11 +313,7 @@ function label(c, p, count, side = p.owner, offset = 0) {
     c.fillStyle = light;
     c.fill();
   }
-  c.fillStyle = '#f7f8ff';
-  c.font = '700 26px system-ui, sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(count, x + 6, y + 1);
+  drawNumber(c, count, x + 7, y);
 }
 
 function fire(c, e, age, planets) {
@@ -319,10 +344,21 @@ function fire(c, e, age, planets) {
   if (age >= life) return;
   const t = age / life, kick = 1 - Math.exp(-age / 13);
   const { light, rgb } = colors[capture ? e.to : e.side];
-  const scale = capture ? p.radius * 2.1 : 19;
-  const core = Math.exp(-age / (capture ? 12 : 5));
+  const scale = capture ? p.radius * 2.4 : 24;
+  const core = Math.exp(-age / (capture ? 15 : 8));
   glow(c, p.x, p.y, scale * (1.1 + kick), rgb, core * .95);
   glow(c, p.x, p.y, scale * (.35 + kick * .32), '255,229,169', core);
+  if (core > .04) {
+    const flare = scale * (.65 + kick) * core;
+    const streak = c.createLinearGradient(p.x - flare, p.y, p.x + flare, p.y);
+    streak.addColorStop(0, `rgba(${rgb},0)`);
+    streak.addColorStop(.43, `rgba(${rgb},.38)`);
+    streak.addColorStop(.5, '#fff6dd');
+    streak.addColorStop(.57, `rgba(${rgb},.38)`);
+    streak.addColorStop(1, `rgba(${rgb},0)`);
+    polygon(c, [[p.x-flare,p.y],[p.x,p.y-flare*.11],[p.x+flare,p.y],
+      [p.x,p.y+flare*.11]], streak);
+  }
   c.strokeStyle = `rgba(${rgb},${(1 - t) ** 3 * .72})`;
   c.lineWidth = capture ? 2.8 : .75;
   disc(c, p.x, p.y, Math.max(.1, (capture ? p.radius : 1) + scale * (kick + t * .44)));
@@ -343,6 +379,14 @@ function fire(c, e, age, planets) {
     c.lineWidth = .55 + hash(k + 4) * 1.1;
     c.strokeStyle = i % 4 === 0 ? '#fff1c0' : light;
     c.stroke();
+    if (i % 5 === 0) {
+      const spin = age * (.1 + hash(k + 5) * .15) + a;
+      c.save();
+      c.translate(x, y);
+      c.rotate(spin);
+      polygon(c, [[-1.9,-.55],[.9,-.95],[1.9,.55],[-.6,.9]], light);
+      c.restore();
+    }
   }
   c.globalAlpha = 1;
 }
@@ -386,7 +430,7 @@ export function makeRenderer(canvas, planets) {
       const count = counts[p.id];
       const attackers = Object.keys(count).filter(side => side !== p.owner && count[side] > 0);
       label(c, p, count[p.owner]);
-      for (const [i, side] of attackers.entries()) label(c, p, count[side], side, 35 + i * 35);
+      for (const [i, side] of attackers.entries()) label(c, p, count[side], side, 65 + i * 65);
     }
   };
 }
