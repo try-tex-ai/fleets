@@ -76,9 +76,9 @@ vec4 nebula(vec2 mp) {
   dens = dens * sqrt(dens);
   float fil = smoothstep(0.66, 0.96, rid) * dens;
   float dust = smoothstep(0.45, 0.8, c2) * smoothstep(0.35, 0.7, c1) * (0.35 + 0.65 * band);
-  vec3 cool = mix(vec3(0.0022, 0.0055, 0.0160), vec3(0.040, 0.230, 0.500), dens);
+  vec3 cool = mix(vec3(0.0022, 0.0055, 0.0160), vec3(0.055, 0.320, 0.680), dens);
   cool = mix(cool, vec3(0.22, 0.62, 0.95), fil * 0.55);
-  vec3 warm = mix(vec3(0.0090, 0.0030, 0.0085), vec3(0.440, 0.070, 0.100), dens);
+  vec3 warm = mix(vec3(0.0090, 0.0030, 0.0085), vec3(0.600, 0.095, 0.140), dens);
   warm = mix(warm, vec3(1.00, 0.42, 0.20), fil * 0.55);
   vec3 col = mix(cool, warm, side);
   col += vec3(0.16, 0.08, 0.34) * dens * band * 0.5;
@@ -91,9 +91,9 @@ void main() {
   vec4 neb = nebula(mp);
   vec3 col = neb.rgb;
   float zr = pow(u_px, 0.8);
-  vec3 st = stars(mp, 15.0, 0.55 * zr, 0.40, 3.0, 0.5)
-          + stars(mp, 37.0, 0.80 * zr, 0.35, 17.0, 0.4)
-          + stars(mp, 113.0, 1.15 * zr, 0.45, 41.0, 0.3);
+  vec3 st = stars(mp, 15.0, 0.55 * zr, 0.30, 3.0, 0.5)
+          + stars(mp, 37.0, 0.80 * zr, 0.26, 17.0, 0.4)
+          + stars(mp, 113.0, 1.15 * zr, 0.40, 41.0, 0.3);
   col += st * (1.0 - 0.7 * neb.a);
   vec2 ds = mp - SUN;
   float rs = length(ds);
@@ -162,12 +162,12 @@ void main() {
   float disc = clamp(0.5 - dpx / aa, 0.0, 1.0);
 
   // round the limb: air, then the mark
-  vec3 glow = u_atmo * (0.02 + 0.30 * lit) * exp(-max(dpx, 0.0) / (0.8 + 0.05 * R));
+  vec3 glow = u_atmo * (0.04 + 0.55 * lit) * exp(-max(dpx, 0.0) / (1.2 + 0.07 * R));
   float ang = atan(v_q.y, v_q.x);
   float m = mix(mark(u_mark.y, dpx, ang), mark(u_mark.x, dpx, ang), u_mark.z) * u_mark.w;
-  vec3 ring = u_own * m * 1.05 + vec3(m * m * 0.05);
+  vec3 ring = u_own * m * 1.35 + vec3(m * m * 0.06);
   glow += u_own * 0.14 * exp(-max(dpx, 0.0) / 2.5) * u_mark.w * step(0.5, u_mark.x);
-  glow *= 1.0 + 1.6 * u_flash + 0.9 * u_pulse;
+  glow *= 1.0 + 1.2 * u_flash + 0.9 * u_pulse;
 
   // the globe
   float rc = min(r, 0.9995);
@@ -229,14 +229,14 @@ void main() {
       alb = mix(u_a, u_b, smoothstep(0.3, 0.8, h1));
       float crack = smoothstep(0.62, 0.9, rd);
       float sea = smoothstep(0.62, 0.75, h1 + (h2 - 0.5) * 0.2);
-      emi += u_c3 * (crack * 1.6 + sea * 2.4) * (0.8 + 0.2 * sin(u_tick * 0.03 + h1 * 40.0));
+      emi += u_c3 * (crack * 2.2 + sea * 3.2) * (0.8 + 0.2 * sin(u_tick * 0.03 + h1 * 40.0));
       alb = mix(alb, vec3(0.03, 0.01, 0.0), max(crack, sea));
       bump = h2;
     }
     vec3 n2 = normalize(n + vec3(-dFdx(bump), dFdy(bump), 0.0) * (3.0 / aa) * (1.0 - smoothstep(0.75, 1.0, r)));
     float nl = dot(n2, L);
     float day = smoothstep(-0.10, 0.35, nl);
-    vec3 surf = alb * (vec3(1.0, 0.92, 0.80) * 1.0 * day * (0.3 + 0.7 * max(nl, 0.0)) + vec3(0.022, 0.034, 0.075));
+    vec3 surf = alb * (vec3(1.0, 0.92, 0.80) * 1.4 * day * (0.3 + 0.7 * max(nl, 0.0)) + vec3(0.022, 0.034, 0.075));
     vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
     surf += vec3(1.0, 0.95, 0.85) * pow(max(dot(n2, hv), 0.0), 48.0) * spec * 2.0 * day;
     surf += u_atmo * pow(1.0 - z, 3.0) * (0.04 + 0.55 * day);
@@ -245,7 +245,7 @@ void main() {
     surf += u_own * lt * night * 3.2 * u_mark.w * step(u_mark.x, 1.5);
     float sg = pow(S(uv * vec2(6.0, 3.0) + so * 0.7).b, 3.0);
     surf += u_siegeCol * sg * u_siege * 5.0 * (0.55 + 0.45 * sin(u_tick * 0.5 + sg * 25.0));
-    surf = mix(surf, u_own * 2.5 + 0.6, u_flash * 0.65);
+    surf = mix(surf, u_own * 1.8 + 0.3, u_flash * 0.6);
     col = surf;
   }
   o = vec4(col * disc + (glow + ring) * (1.0 - disc), disc);

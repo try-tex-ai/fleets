@@ -122,7 +122,7 @@ const STYLES = [
   { kind: 0, a: [0.42, 0.52, 0.62], b: [0.80, 0.88, 0.95], c: [0.25, 0.45, 0.62], air: [0.55, 0.78, 0.95], cloud: 0, spin: 0.003 },
   { kind: 1, a: [0.020, 0.150, 0.200], b: [0.20, 0.42, 0.12], c: [0.75, 0.62, 0.30], air: [0.35, 0.85, 0.65], cloud: 0.50, spin: 0.005 },
   { kind: 0, a: [0.22, 0.19, 0.18], b: [0.50, 0.44, 0.40], c: [0.12, 0.10, 0.10], air: [0.65, 0.62, 0.60], cloud: 0, spin: 0.002 },
-  { kind: 3, a: [0.100, 0.035, 0.030], b: [0.45, 0.17, 0.09], c: [1.00, 0.42, 0.08], air: [1.0, 0.45, 0.22], cloud: 0, spin: 0.004 },
+  { kind: 3, a: [0.160, 0.060, 0.045], b: [0.62, 0.26, 0.13], c: [1.00, 0.42, 0.08], air: [1.0, 0.45, 0.22], cloud: 0, spin: 0.004 },
   { kind: 0, a: [0.40, 0.50, 0.66], b: [0.84, 0.90, 0.96], c: [0.20, 0.40, 0.70], air: [0.55, 0.78, 0.95], cloud: 0, spin: 0.0035 },
   { kind: 1, a: [0.180, 0.070, 0.030], b: [0.62, 0.36, 0.14], c: [0.42, 0.20, 0.10], air: [0.95, 0.72, 0.40], cloud: 0.38, spin: 0.0045 },
   { kind: 0, a: [0.26, 0.20, 0.22], b: [0.56, 0.46, 0.44], c: [0.10, 0.08, 0.10], air: [0.70, 0.62, 0.66], cloud: 0, spin: 0.0025 },
@@ -262,7 +262,7 @@ function assemble() {
     } else { thead[0] = r.buf[0]; thead[1] = r.buf[1]; thead[2] = r.buf[2]; thead[3] = r.buf[3]; }
     const lastTick = alive ? now : r.buf[4];
     const twin = r.kind === 0 || r.kind === 2;
-    const width = twin ? 1.25 : r.kind === 1 ? 2.3 : 1.6;
+    const width = twin ? 0.95 : r.kind === 1 ? 1.8 : 1.2;
     const sweep = r.flying ? TRAIL_TICKS : TRAIL_TICKS * 0.4;   // slower round a planet: a shorter wake
     for (let e = 0; e < (twin ? 2 : 1); e++) {
       const off = e * 2;
@@ -286,7 +286,11 @@ function assemble() {
     const col = SIDE[s.side];
     const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy) || 1;
     const head = Math.min(dist, ((age + 0.5) / s.T) * dist), tail = Math.max(0, head - 17);
-    if (tail < dist && age >= 0) streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, s.x + (dx / dist) * head, s.y + (dy / dist) * head, col, 2.0, 2.8, 0);
+    if (tail < dist && age >= 0) {
+      const hx = s.x + (dx / dist) * head, hy = s.y + (dy / dist) * head;
+      streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, hx, hy, col, 2.2, 3.2, 0);
+      glow(hx, hy, 5, col, 2.6, 0.7);
+    }
     if (age < 5) glow(s.x, s.y, 8, col, 2.4 * Math.exp(-age / 1.6), 0.8);
   }
   for (const h of fx.hits) {
@@ -318,9 +322,9 @@ function assemble() {
   for (const c of fx.caps) {
     const p = state.planets[c.planet], age = now - c.b, col = SIDE[c.to];
     if (age < 0 || age > 150) continue;
-    ring(p.x, p.y, p.radius + 4 + 170 * (1 - Math.exp(-age / 42)), 2.5 + 5 * Math.exp(-age / 28), col, 1.5 * Math.exp(-age / 50), fr(c.planet + 3) * 5, 0.8);
-    if (age > 12) ring(p.x, p.y, p.radius + 4 + 120 * (1 - Math.exp(-(age - 12) / 42)), 2 + 4 * Math.exp(-(age - 12) / 28), col, 0.8 * Math.exp(-(age - 12) / 50), fr(c.planet + 8) * 5, 0.6);
-    glow(p.x, p.y, p.radius * 2.6, col, 1.6 * Math.exp(-age / 16), 0.1);
+    ring(p.x, p.y, p.radius + 4 + 170 * (1 - Math.exp(-age / 42)), 2.5 + 5 * Math.exp(-age / 28), col, 1.4 * Math.exp(-age / 50), fr(c.planet + 3) * 5, 0.35);
+    if (age > 12) ring(p.x, p.y, p.radius + 4 + 120 * (1 - Math.exp(-(age - 12) / 42)), 2 + 4 * Math.exp(-(age - 12) / 28), col, 0.8 * Math.exp(-(age - 12) / 50), fr(c.planet + 8) * 5, 0.25);
+    glow(p.x, p.y, p.radius * 2.6, col, 0.9 * Math.exp(-age / 9), 0.1);
   }
   for (const q of fx.pops) {
     const age = now - q.b;
@@ -381,7 +385,7 @@ function drawPlanets() {
     gl.uniform4f(u.u_mark, mark, a < 40 ? prev : mark, a < 40 ? blend : 1, owned ? 1 : 0);
     gl.uniform3fv(u.u_siegeCol, attacker ? SIDE[attacker] : GREY);
     gl.uniform1f(u.u_siege, worn > 0.001 ? Math.min(1, worn * 1.4) : 0);
-    gl.uniform1f(u.u_flash, a >= 0 && a < 60 ? Math.exp(-a / 16) : 0);
+    gl.uniform1f(u.u_flash, a >= 0 && a < 60 ? Math.exp(-a / 7) : 0);
     gl.uniform1f(u.u_pulse, now - mk.builtAt < 40 ? 0.7 * Math.exp(-(now - mk.builtAt) / 10) : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

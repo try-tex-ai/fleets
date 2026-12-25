@@ -172,13 +172,13 @@ void main() {
   float flick = 0.88 + 0.12 * sin(u_tick * 1.7 + seed * 12.9898);
   float es = red ? 1.5 : 1.0;
   vec2 dp = q - (red ? vec2(-12.2, 0.0) : vec2(-11.6, 3.5));
-  float len = (3.0 + 2.5 * v_c.x + 4.5 * v_b.y) * flick * (red ? 1.25 : 1.0);
+  float len = (3.0 + 2.5 * v_c.x + 4.5 * v_b.y) * flick * (red ? 1.25 : 1.0) * (v_a.w > 1.5 ? 0.5 : 1.0);   // grey ships loiter
   float t = -dp.x / len;
   float wd = es * mix(1.55, 0.3, clamp(t, 0.0, 1.0));
   float prof = exp(-(dp.y * dp.y) / (wd * wd));
   float flame = prof * step(0.0, -dp.x) * pow(max(1.0 - t, 0.0), 1.3) * step(t, 1.0);
   float halo = exp(-dot(dp, dp) / (5.0 * es * es)) * 0.2;
-  vec3 glow = (side * (halo + flame * 1.0) + vec3(1.0, 0.95, 0.9) * flame * prof * prof * 0.5 * max(1.0 - t * 1.6, 0.0)) * appear * (1.0 + 0.6 * v_b.y);
+  vec3 glow = (side * (halo + flame * 1.0) + vec3(1.0, 0.95, 0.9) * flame * prof * prof * 0.5 * max(1.0 - t * 1.6, 0.0)) * appear * (1.0 + 0.6 * v_b.y) * (v_a.w > 1.5 ? 0.55 : 1.0);
   o = vec4(col * alpha + glow, alpha);
 }`;
 
@@ -198,7 +198,7 @@ out vec4 o;
 void main() {
   float w = max(0.0, 1.0 - v_v.y * v_v.y), f = max(0.0, 1.0 - v_v.x);
   vec3 c = v_v.z < 0.5 ? u_pal[0] : (v_v.z < 1.5 ? u_pal[1] : u_pal[2]);
-  o = vec4(c * w * w * f * sqrt(f) * 0.6, 0.0);
+  o = vec4(c * w * w * f * f * 0.9, 0.0);
 }`;
 
 // ---- bolts and sparks: a streak from one point to another ----------------------
@@ -282,20 +282,19 @@ void main() {
   float t = v_a.z / 60.0, sc = v_b.y;
   vec3 side = v_b.x < 0.5 ? u_pal[0] : (v_b.x < 1.5 ? u_pal[1] : u_pal[2]);
   float r = length(v_l);
-  vec2 nuv = v_l * (0.02 / sc) + vec2(v_a.w * 0.137, v_a.w * 0.291);
-  float nn = texture(u_noise, nuv).g * 0.6 + texture(u_noise, nuv * 2.9 + 0.37).r * 0.4;
-  float R = (5.0 + 15.0 * (1.0 - exp(-t * 9.0))) * sc;
+  vec2 nuv = v_l * (0.022 / sc) + vec2(v_a.w * 0.137, v_a.w * 0.291);
+  float nn = texture(u_noise, nuv).g * 0.6 + texture(u_noise, nuv * 2.7 + 0.37).r * 0.4;
+  // the ball grows fast, then swells slowly; noise eats it away as it cools
+  float R = (4.0 + 15.0 * (1.0 - exp(-t * 9.0))) * sc;
   float k = r / R;
-  float heat = (1.0 - k) * 1.7 + 0.25;
-  float cool = 1.0 - exp(-t * 3.2);
-  float thr = mix(0.30, 0.95, smoothstep(0.0, 1.0, cool));
-  float body = smoothstep(thr - 0.12, thr + 0.12, nn * 0.75 + heat * 0.45) * (1.0 - smoothstep(0.9, 1.15, k));
-  float temp = clamp(heat * (1.0 - cool * 0.9) - nn * 0.25 + 0.2, 0.0, 2.0);
-  vec3 fire = (side * smoothstep(0.0, 0.6, temp) + side * smoothstep(0.4, 1.2, temp) + vec3(1.0, 0.97, 0.92) * 2.6 * smoothstep(0.9, 1.8, temp)) * body;
-  float flash = exp(-r * r / (90.0 * sc * sc)) * exp(-t * 28.0) * 6.0;
-  float sm = exp(-t * 1.9) * smoothstep(0.05, 0.3, t);
-  vec3 embers = mix(vec3(0.9, 0.2, 0.03), side, 0.35) * sm * 0.9 * smoothstep(0.55, 0.8, nn) * exp(-k * k * 1.2);
-  o = vec4(fire * (0.35 + exp(-t * 6.0)) + vec3(1.0, 0.97, 0.92) * flash + embers, 0.0);
+  float cool = 1.0 - exp(-t * 3.0);
+  float heat = max(0.0, 1.0 - k) * (1.0 - 0.85 * cool) + (nn - 0.5) * 0.9 * (0.4 + k);
+  float body = smoothstep(0.02, 0.22, heat) * (1.0 - smoothstep(0.95, 1.2, k));
+  vec3 fire = (side * (0.55 * smoothstep(0.02, 0.3, heat) + 1.6 * smoothstep(0.25, 0.7, heat)) + vec3(1.0, 0.97, 0.92) * 3.0 * smoothstep(0.75, 1.15, heat)) * body;
+  float flash = exp(-r * r / (110.0 * sc * sc)) * exp(-t * 26.0) * 7.0;
+  float sm = exp(-t * 1.8) * smoothstep(0.05, 0.35, t);
+  vec3 embers = mix(vec3(0.9, 0.22, 0.04), side, 0.3) * sm * 1.1 * smoothstep(0.5, 0.8, nn) * exp(-k * k * 1.4);
+  o = vec4(fire + vec3(1.0, 0.97, 0.92) * flash + embers, 0.0);
 }`;
 
 // ---- rings: the wave a hit or a fallen planet sends out ------------------------
