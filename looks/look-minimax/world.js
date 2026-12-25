@@ -48,7 +48,7 @@ vec3 stars(vec2 mp, float cell, float rad, float dens, float seed, float sparkle
   vec2 d = f - (h.xy - 0.5) * cell * 0.56;
   float m = h.z * h.z * h.z;
   float rr = rad * (0.75 + 1.5 * m);
-  float tw = 1.0 - sparkle * (0.5 + 0.5 * sin(u_tick * (0.03 + 0.06 * h.w) + h.w * 40.0));
+  float tw = 1.0;
   vec3 tint = mix(vec3(1.0, 0.74, 0.50), vec3(0.62, 0.80, 1.0), smoothstep(0.15, 0.85, k.y));
   vec3 c = tint * exp(-dot(d, d) / (rr * rr)) * (0.16 + 0.9 * m) * tw;
   if (m > 0.82) {   // only the very brightest get rays
@@ -241,8 +241,8 @@ void main() {
     surf += vec3(1.0, 0.95, 0.85) * pow(max(dot(n2, hv), 0.0), 48.0) * spec * 2.0 * day;
     surf += u_atmo * pow(1.0 - z, 3.0) * (0.04 + 0.55 * day);
     float night = 1.0 - smoothstep(-0.15, 0.12, nl);
-    float lt = pow(S(vec2(22.0, 11.0)).a, 4.0) * lights;
-    surf += u_own * lt * night * 3.2 * u_mark.w * step(u_mark.x, 1.5);
+    float lt = pow(S(vec2(13.0, 6.5)).a, 5.0) * lights;
+    surf += u_own * lt * night * 2.2 * u_mark.w * step(u_mark.x, 1.5);
     float sg = pow(S(vec2(6.0, 3.0)).b, 3.0);
     surf += u_siegeCol * sg * u_siege * 5.0 * (0.55 + 0.45 * sin(u_tick * 0.5 + sg * 25.0));
     surf = mix(surf, u_own * 1.8 + 0.3, u_flash * 0.6);
@@ -277,6 +277,24 @@ void main() {
   }
   o = vec4(c, 1.0);
 }`;
+
+export const FS_DOWN4 = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform sampler2D u_src;
+uniform vec2 u_texel;
+out vec4 o;
+void main() {
+  vec2 h = u_texel * 0.5;
+  o = vec4((texture(u_src, v_uv - h).rgb + texture(u_src, v_uv + h).rgb + texture(u_src, v_uv + vec2(h.x, -h.y)).rgb + texture(u_src, v_uv - vec2(h.x, -h.y)).rgb) * 0.25, 1.0);
+}`;
+
+export const FS_COPY = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform sampler2D u_src;
+out vec4 o;
+void main() { o = texture(u_src, v_uv); }`;
 
 export const FS_UP = `#version 300 es
 precision highp float;
@@ -316,8 +334,7 @@ float grain(vec2 p, float k) {
 }
 void main() {
   vec2 d = v_uv - 0.5;
-  float k = dot(d, d) * 0.0035;
-  vec3 c = vec3(texture(u_scene, v_uv - d * k).r, texture(u_scene, v_uv).g, texture(u_scene, v_uv + d * k).b);
+  vec3 c = texture(u_scene, v_uv).rgb;
   c += texture(u_bloom, v_uv).rgb * u_bloomAmt;
   c *= 1.0 - 0.40 * smoothstep(0.30, 0.95, length(d * vec2(1.0, 1.2)));
   c = tone(c);

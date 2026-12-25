@@ -44,6 +44,8 @@ const P = {
   sky: createProgram(gl, W.VS_FULL, W.FS_SKY, 'sky'),
   planet: createProgram(gl, W.VS_PLANET, W.FS_PLANET, 'planet'),
   down: createProgram(gl, W.VS_FULL, W.FS_DOWN, 'down'),
+  down4: createProgram(gl, W.VS_FULL, W.FS_DOWN4, 'down4'),
+  copy: createProgram(gl, W.VS_FULL, W.FS_COPY, 'copy'),
   up: createProgram(gl, W.VS_FULL, W.FS_UP, 'up'),
   final: createProgram(gl, W.VS_FULL, W.FS_FINAL, 'final'),
   ship: createProgram(gl, F.VS_SHIP, F.FS_SHIP, 'ship'),
@@ -139,16 +141,20 @@ if (lookParam) {
 }
 
 let targets = null;
+let skyDirty = true;      // the sky does not change from frame to frame: it is drawn once per view
 function allocate() {
   if (targets) {
     gl.deleteTexture(targets.scene.tex); gl.deleteFramebuffer(targets.scene.fbo);
+    gl.deleteTexture(targets.sky.tex); gl.deleteFramebuffer(targets.sky.fbo);
     for (const t of targets.bloom) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
   }
   const w = canvas.width, h = canvas.height;
   targets = {
     scene: createTarget(gl, w, h, hdr),
+    sky: createTarget(gl, w, h, hdr),
     bloom: [2, 4, 8, 16].map((d) => createTarget(gl, Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)), hdr)),
   };
+  skyDirty = true;
 }
 function fit() {
   const rect = canvas.getBoundingClientRect();
@@ -398,16 +404,26 @@ function render() {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
   gl.viewport(0, 0, T.scene.w, T.scene.h);
+  const off = window.__look.off;
   gl.disable(gl.BLEND);
-  use(P.sky); gl.bindTexture(gl.TEXTURE_2D, noiseTex); full();
+  if (!off.sky) {
+    if (skyDirty) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.sky.fbo);
+      gl.viewport(0, 0, T.sky.w, T.sky.h);
+      use(P.sky); gl.bindTexture(gl.TEXTURE_2D, noiseTex); full();
+      skyDirty = false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
+    }
+    use(P.copy); gl.bindTexture(gl.TEXTURE_2D, T.sky.tex); full();
+  }
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  use(P.planet); gl.bindVertexArray(quadVao); drawPlanets();
+  if (!off.planet) { use(P.planet); gl.bindVertexArray(quadVao); drawPlanets(); }
 
   gl.blendFunc(gl.ONE, gl.ONE);
   use(P.trail); gl.uniform3fv(P.trail.u.u_pal, PAL);
-  if (ribbons) {
+  if (ribbons && !off.trail) {
     gl.bindBuffer(gl.ARRAY_BUFFER, trail.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail.data, 0, ribbons * TRAIL_N * 2 * 5);
     gl.bindVertexArray(trail.vao);
@@ -415,14 +431,10 @@ function render() {
   }
 
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SHIP_LIGHT); L.ship.draw();
+  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SHIP_LIGHT); if (!off.ship) L.ship.draw();
 
   gl.blendFunc(gl.ONE, gl.ONE);
-  const off = window.__look.off;
-  use(P.glow); if (!off.glow) L.glow.draw();
-  use(P.streak); if (!off.streak) L.streak.draw();
-  use(P.boom); gl.uniform3fv(P.boom.u.u_pal, PAL); if (!off.boom) L.boom.draw();
-  use(P.ring); if (!off.ring) L.ring.draw();
+  use(P.glow); if (!off.fx) { L.glow.draw(); use(P.streak); L.streak.draw(); use(P.boom); gl.uniform3fv(P.boom.u.u_pal, PAL); L.boom.draw(); use(P.ring); L.ring.draw(); }
 
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   use(P.glow); L.plate.draw();
@@ -430,16 +442,22 @@ function render() {
 
   // bloom: take the bright parts down, then bring them back up softer
   gl.disable(gl.BLEND);
-  use(P.down);
+  if (!off.bloom) {
   let src = T.scene;
   for (let i = 0; i < T.bloom.length; i++) {
     const dst = T.bloom[i];
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
     gl.viewport(0, 0, dst.w, dst.h);
     gl.bindTexture(gl.TEXTURE_2D, src.tex);
-    gl.uniform2f(P.down.u.u_texel, 1 / src.w, 1 / src.h);
-    gl.uniform1f(P.down.u.u_thresh, i === 0 ? (hdr ? 1.0 : 0.8) : 0);
-    gl.uniform1f(P.down.u.u_knee, 0.3);
+    if (i === 0) {
+      use(P.down);
+      gl.uniform2f(P.down.u.u_texel, 1 / src.w, 1 / src.h);
+      gl.uniform1f(P.down.u.u_thresh, hdr ? 1.0 : 0.8);
+      gl.uniform1f(P.down.u.u_knee, 0.3);
+    } else {
+      use(P.down4);
+      gl.uniform2f(P.down4.u.u_texel, 1 / src.w, 1 / src.h);
+    }
     full();
     src = dst;
   }
@@ -454,6 +472,7 @@ function render() {
     gl.uniform2f(P.up.u.u_texel, 1 / s.w, 1 / s.h);
     gl.uniform1f(P.up.u.u_gain, 0.65);
     full();
+  }
   }
 
   gl.disable(gl.BLEND);
@@ -499,6 +518,7 @@ function api() {
     advance(n) { play.run(n); this.tick = play.now; draw(); return this.tick; },
     look(x, y, width) {
       cam.x = x + width / 2; cam.y = y + (width * 9) / 32; cam.w = width / 2; cam.h = (width * 9) / 32; cam.whole = false;
+      skyDirty = true;
       draw();
     },
   };

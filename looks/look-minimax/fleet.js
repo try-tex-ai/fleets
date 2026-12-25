@@ -27,7 +27,7 @@ export const FS_SHIP = `#version 300 es
 precision highp float;
 in vec2 v_p; in vec4 v_a; in vec4 v_b; in vec2 v_c; in vec3 v_L;
 uniform sampler2D u_noise;
-uniform float u_tick;
+uniform float u_tick, u_px;
 out vec4 o;
 
 float circ(float t) { t = clamp(t, 0.0, 1.0); return sqrt(max(0.0, 1.0 - (1.0 - t) * (1.0 - t))); }
@@ -110,9 +110,11 @@ void main() {
   if (v_a.w > 1.5) side = vec3(0.72, 0.76, 0.82);
   vec2 q = vec2(p.x, abs(p.y));
 
-  vec3 m = model(p, red);
-  float d = m.x;
-  float aa = max(fwidth(d), 1e-3);
+  // Only where the hull can be is its shape worked out; the rest of the quad is flame and glow.
+  float aa = 1.5 * u_px;
+  float d = max(abs(p.y) - 6.6, abs(p.x - 0.05) - 12.35);
+  vec3 m = vec3(d, 0.0, 0.0);
+  if (d < 2.0 * aa) { m = model(p, red); d = m.x; }
   float alpha = clamp(0.5 - d / aa, 0.0, 1.0);
   vec3 col = vec3(0.0);
 
