@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SCENES, playScene } from '../game/scenes.js';
 import { hostile, kind, RULES } from '../game/rules/index.js';
+import { SEED, ENDS, ORDERS } from '../game/recorded.js';
 
 const listed = JSON.parse(readFileSync(new URL('../scenes.json', import.meta.url), 'utf8'));
 const byName = Object.fromEntries(listed.map((s) => [s.name, s]));
@@ -74,7 +75,38 @@ test('shield: a blue planet under attack has its shield up, and blue holds one s
 });
 
 test('a scene plays the same every time', () => {
+  // The recorded match's scenes are one match, so its longest stands for them.
+  const { ticks: longest } = byName['last-planet'];
   for (const { name, seed, ticks } of listed) {
+    if (seed === SEED && ticks < longest) continue;
     assert.equal(JSON.stringify(playScene(name, seed, ticks)), JSON.stringify(playScene(name, seed, ticks)), name);
   }
+});
+
+// The recorded match, played once, with what each of its scenes must show.
+test('the recorded match plays as it did, and its scenes show what they say', () => {
+  const during = (name) => {
+    const { seed, ticks, motion } = byName[name];
+    assert.equal(seed, SEED, `${name} plays the recorded match, so it needs its seed, ${SEED}`);
+    return (tick) => tick >= ticks && tick <= ticks + motion.every * (motion.frames - 1);
+  };
+  const [wide, taken, chain, last] = ['wide-battle', 'planet-taken', 'chain', 'last-planet'].map(during);
+  const fell = [], captured = [];
+  let atClose = null;
+  const seen = (events, state) => {
+    if (state.tick === byName['planet-close'].ticks) atClose = state.ships.filter((s) => s.side === 'blue' && s.planet === 0).length;
+    for (const e of events) {
+      if (e.type === 'died') fell.push({ tick: state.tick, x: e.x });
+      if (e.type === 'captured') captured.push({ tick: state.tick, ...e });
+    }
+  };
+  const state = playScene('last-planet', SEED, byName['last-planet'].ticks + 200, seen);
+  assert.deepEqual({ winner: state.over?.winner, tick: state.over?.tick }, ENDS, 'the rules changed how the match goes: it must play as it was recorded');
+  assert.ok(Object.keys(ORDERS).every((t) => Number(t) < ENDS.tick));
+  const places = new Set(fell.filter((d) => wide(d.tick)).map((d) => (d.x < 800 ? 'middle' : 'right')));
+  assert.equal(places.size, 2, 'wide-battle: ships fall in two places');
+  assert.ok(atClose >= 10, `planet-close: ${atClose} ships orbit, too few`);
+  assert.ok(captured.some((c) => c.planet === 4 && c.to === 'blue' && taken(c.tick)), "planet-taken: red's home changes hands");
+  assert.ok(fell.filter((d) => chain(d.tick)).length >= 10, 'chain: at least 10 ships fall');
+  assert.ok(captured.some((c) => c.tick === ENDS.tick && last(c.tick)), 'last-planet: the match ends');
 });

@@ -46,8 +46,8 @@ jobs:
           REPO = os.environ["GITHUB_REPOSITORY"]
           SERVER = os.environ["GITHUB_SERVER_URL"]
           SHA = os.environ["HEAD_SHA"]
-          NAME = re.compile(r"(before|after)/([a-z0-9][a-z0-9-]{0,39})\.png")
-          MAX_ZIP, MAX_PNG, MAX_FILES, MAX_SIDE = 30_000_000, 2_000_000, 24, 2000
+          NAME = re.compile(r"(before|after)/([a-z0-9][a-z0-9-]{0,49})\.png")
+          MAX_ZIP, MAX_PNG, MAX_FILES, MAX_SIDE = 120_000_000, 6_000_000, 72, 2000
           MARK = "<!-- pictures -->"
 
           def gh(*args, body=None):
@@ -103,7 +103,7 @@ jobs:
           # to that branch, so nothing from it is ever written to disk here: the
           # new tree is made in git's index, which keeps only files with the
           # names and kind this job makes.
-          OURS = re.compile(rb"(main|pr/([0-9]{1,9}))/(commit|(before|after)/[a-z0-9][a-z0-9-]{0,39}\.png)")
+          OURS = re.compile(rb"(main|pr/([0-9]{1,9}))/(commit|(before|after)/[a-z0-9][a-z0-9-]{0,49}\.png)")
           still_open = json.loads(gh(f"repos/{REPO}/pulls?state=open&per_page=100"))
           keep = None if len(still_open) == 100 else {str(p["number"]).encode() for p in still_open}
 

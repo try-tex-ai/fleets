@@ -9,6 +9,7 @@
 //   playScene(name, seed, ticks, onEvents?) -> state after `ticks` steps
 
 import { createMatch, step, MAPS } from './rules/index.js';
+import { ORDERS } from './recorded.js';
 
 const MIRROR = MAPS.mirror;
 
@@ -24,6 +25,9 @@ function withPlanets(map, changes) {
 
 // Orders given once, at one tick.
 const at = (tick, orders) => (state) => (state.tick === tick ? orders : []);
+
+// A moment of the recorded match (recorded.js), which needs its seed.
+const recorded = (about) => ({ about, map: MIRROR, orders: (state) => ORDERS[state.tick] ?? [] });
 
 // Planets of the mirror map: 0 blue home, 4 red home, 3 and 7 the small
 // neutrals nearest each home, 8 the large prize in the middle.
@@ -59,6 +63,24 @@ export const SCENES = {
     map: MIRROR,
     screen: 'title',
     orders: () => [],
+  },
+  'wide-battle': recorded('Two fights at once, with fleets still on their way'),
+  'planet-close': recorded("Blue's home, full of ships, seen close"),
+  'planet-taken': recorded("Red's home falls to blue"),
+  chain: recorded('Red breaks at the middle planet, ship after ship'),
+  'last-planet': recorded('The last red planet falls and the match ends'),
+  ships: recorded('A few ships of each side, close'),
+  crowd: {
+    about: 'Two hundred ships, over the whole map and in one great fight',
+    map: withPlanets(MIRROR, {
+      0: { ships: 45 }, 4: { ships: 45 }, 8: { ships: 10 },
+      1: { owner: 'blue', ships: 15 }, 2: { owner: 'blue', ships: 20 }, 3: { owner: 'blue', ships: 15 },
+      5: { owner: 'red', ships: 15 }, 6: { owner: 'red', ships: 20 }, 7: { owner: 'red', ships: 15 },
+    }),
+    orders: at(0, [
+      { side: 'blue', from: [0, 1, 3], to: 8, fraction: 0.6 },
+      { side: 'red', from: [4, 5, 7], to: 8, fraction: 0.6 },
+    ]),
   },
 };
 

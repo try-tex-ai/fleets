@@ -146,7 +146,9 @@ jobs:
           const profile = mkdtempSync(join(tmpdir(), 'pictures-'));
           const chrome = spawn(process.env.CHROME || 'google-chrome', [
             '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-            '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+            '--no-default-browser-check', '--disable-background-networking', '--hide-scrollbars', '--mute-audio',
+            // The runner has no graphics card, and without these a page gets no WebGL.
+            '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
             '--force-device-scale-factor=1', '--force-color-profile=srgb', '--font-render-hinting=none',
             `--window-size=${WIDTH},${HEIGHT}`, 'about:blank',
           ], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -254,6 +256,32 @@ jobs:
         run: node "$RUNNER_TEMP/pictures.mjs" before pictures/before || echo "::warning::Main has a scene that does not draw."
       - name: This change's scenes
         run: node "$RUNNER_TEMP/pictures.mjs" after pictures/after
+      - name: The scenes in motion
+        # eyes/see.mjs is main's, so a change cannot alter what looks at it.
+        # Its sum is here, where no agent can change it, so a merged change
+        # cannot either: a person changes both. Only this change's scenes can
+        # fail.
+        env:
+          EYES: a7a0f753ad9b472a569068fe1821bd500895f3a9228517a0fb2c781900b09ef8
+        run: |
+          eyes=before/.github/eyes/see.mjs
+          [ -f "$eyes" ] && [ -f after/scenes.json ] || { echo "No eyes on main, or no scenes, yet."; exit 0; }
+          echo "$EYES  $eyes" | sha256sum --check --quiet || { echo "::error::.github/eyes/see.mjs is not the one a person put there."; exit 1; }
+          look() {
+            [ -f "$1/scenes.json" ] || return 0
+            bad=0
+            node "$eyes" --from "$1" --out "$RUNNER_TEMP/motion/$1" || bad=1
+            mkdir -p "pictures/$1"
+            for f in "$RUNNER_TEMP/motion/$1"/*-strip.png "$RUNNER_TEMP/motion/$1"/*-phone.png; do
+              name=$(basename "$f" .png)
+              [ ! -f "$f" ] || cp "$f" "pictures/$1/${name##*-}-${name%-*}.png"
+            done
+            return "$bad"
+          }
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            look before || echo "::warning::Main has a scene that does not move."
+          fi
+          look after
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         # Also when a scene failed: the others still help.
         if: ${{ !cancelled() }}

@@ -170,6 +170,115 @@ Not in round 3, at the player's word: new kinds of ships, upgrades, a
 pause button, a slower game speed, a warning when ships are coming, more
 maps, and a choice of how many ships to send.
 
+## Round 4: worth stopping to watch
+
+The player wants a before and an after, where the after is a graphical tour de
+force: ships you want a closer look at, explosions, zooms and amazing planets.
+Push that as far as it goes. The game plays as it does now. What changes is
+that someone who sees ten seconds of it over a shoulder asks what it is.
+
+It goes in two steps:
+
+1. **A contest for the look.** Three agents each draw the same battle, alone,
+   in `looks/<name>/` on a branch `look/<name>`. Those branches are never
+   merged. The player watches the three and picks one.
+2. **The build.** It starts when the player has picked, and "The look that was
+   picked", below, names it. Until then nobody changes `game/` for this round,
+   and `captain` gives out no work for it.
+
+What follows holds for both, except where it speaks of the start screen, a
+drag or the simpler look, which only the build has.
+
+**The match does not change.** Rules, rival, levels, one kind of ship: all
+stay. The same seed and orders give the same match, and every test of rounds 1
+to 3 still passes as it is written.
+
+**It is still a game on a phone held sideways, played by touch:**
+
+- Who owns each planet, how many ships are there and which planets are
+  shielded can be read at a glance, in the thick of a battle, by a colour-blind
+  player too. Words are at least 26 pixels tall in the game's own size.
+- A drag and the camera never fight. While a match is on, the map stays where
+  it is under a finger. Big zooms are for the start, for the end, and for
+  moments when no finger is down, and a touch ends one at once.
+- It is smooth on an ordinary phone. It lowers its own detail when frames come
+  late, and falls back to the simpler look of round 3 where WebGL2 is missing
+  or fails. `?look=simple` asks for that look, whose ships stay as they were.
+- For someone whose system asks for less motion there is no shake, no flash
+  and no zoom.
+- Nothing is loaded, compiled or drawn for the first time during a match.
+  Every shader, texture and buffer is made, and used once, before the start
+  screen takes a tap.
+
+**The ships must look like ships.** This is a must, not a wish:
+
+- A ship has a designed hull with parts you can name, light and shadow across
+  it, and engines that glow and leave a trail. A plain triangle, dart or
+  arrowhead fails, however good the glow around it.
+- The two sides differ in outline as well as colour, so that someone who sees
+  no colour can tell them apart at normal play size. It is still one kind of
+  ship, with the same numbers on both sides.
+- A hull is drawn 20 to 26 of the map's pixels long, 24 to aim for, and at
+  most 13 wide, wings and all. Both sides are the same length. Trails and
+  glow may reach further, faint enough to see the next ship through.
+- They read as ships at that size, not only in a zoom. A zoom may show more.
+- Neutral ships take either outline, in grey.
+- Ships that circle together hide parts of each other. The rules decide that,
+  and the counts on top make up for it.
+- Counts, shields and build tags are drawn over ships, never under.
+- This is drawing only. Where ships are, how fast they go and what they hit
+  stay as the rules have them.
+
+The design is the artist's.
+
+**All of it is ours,** drawn in our own code. WebGL2 and our own shaders are
+allowed. "Ours alone" above holds as it is.
+
+### The scenes
+
+`scenes.json` has six moments of one recorded match (`game/recorded.js`):
+`wide-battle`, `planet-close`, `planet-taken`, `chain`, `last-planet` and
+`ships`, which is a few ships of each side, close and at a phone's size. A
+seventh, `crowd`, is 200 ships by the same rules. They are what the before and
+after are filmed from, so nobody changes them.
+`.github/eyes/see.mjs` plays them (`.github/CHECKS.md`, "Watching it move").
+
+`window.fleets` gains `look(x, y, width)`: from the next draw on, that part of
+the map fills the canvas, with none of the corner counts. A close-up is then
+drawn as finely as a zoom in play would be. What moves by itself follows the
+match's ticks, so a scene still draws the same picture every time.
+
+### How it is scored
+
+The player judges the contest. In the build, an art director gives each of
+these 1 to 5, from the strips. 3 is a good browser game; 5 is a picture people send to a friend.
+
+1. **Stop and look.** Would one still from this scene make a stranger ask what
+   it is?
+2. **Weight.** Do things have size, light and force? Does a hit feel like one,
+   and does a planet falling feel larger than a ship dying?
+3. **Movement.** From one moment to the next, does it build, burst and settle,
+   or only blink on and off?
+4. **One world.** Do the planets, ships, fire and sky belong together, as one
+   hand would have drawn them?
+5. **Read at a glance.** At a phone's size, who owns what, how many, and who is
+   winning?
+6. **Ships.** Scored twice, from `ships-phone.png`: once from its close
+   column, once from the column that shows a phone's own dots. A plain
+   triangle, dart or arrowhead gets 1 in both. So does a pair of sides that
+   differ only in colour. The lower of the two counts.
+
+The fifth and the sixth matter as much as the first. The list says what to
+reach, not how.
+
+### The look that was picked
+
+Not yet. A person writes it here after the contest: the branch, and what the
+player liked and did not like about it.
+
+Not in round 4: sound, a second kind of ship, more maps, or anything that
+changes who wins.
+
 ## What good looks like
 
 A stranger plays it twice. If a thing on the list would not help with that,

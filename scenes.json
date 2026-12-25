@@ -3,5 +3,12 @@
   { "name": "battle", "seed": 1, "ticks": 590, "about": "Forty-five ships from each home meet head-on in the middle, over 60 of them in range of an enemy" },
   { "name": "capture", "seed": 1, "ticks": 667, "about": "Blue takes the small neutral planet next to its home, two ticks after it changes hands" },
   { "name": "start", "seed": 1, "ticks": 0, "about": "The start screen with the three difficulty buttons" },
-  { "name": "shield", "seed": 1, "ticks": 400, "about": "A shield up on a blue planet under attack" }
+  { "name": "shield", "seed": 1, "ticks": 400, "about": "A shield up on a blue planet under attack" },
+  { "name": "wide-battle", "seed": 16, "ticks": 5640, "about": "Two fights at once, with fleets still on their way", "motion": { "every": 15, "frames": 12 } },
+  { "name": "planet-close", "seed": 16, "ticks": 5200, "about": "Blue's home, full of ships, seen close", "motion": { "every": 20, "frames": 12, "look": [10, 288, 260] } },
+  { "name": "planet-taken", "seed": 16, "ticks": 7735, "about": "Red's home falls to blue", "motion": { "every": 15, "frames": 12, "look": [800, 225, 480] } },
+  { "name": "chain", "seed": 16, "ticks": 8990, "about": "Red breaks at the middle planet, ship after ship", "motion": { "every": 12, "frames": 12, "look": [400, 115, 480] } },
+  { "name": "last-planet", "seed": 16, "ticks": 9250, "about": "The last red planet falls and the match ends", "motion": { "every": 15, "frames": 12 } },
+  { "name": "ships", "seed": 16, "ticks": 8834, "about": "A few ships of each side, close, and the same ones as a phone shows them", "motion": { "every": 2, "frames": 12, "look": [600, 270, 160], "sizes": true } },
+  { "name": "crowd", "seed": 16, "ticks": 150, "about": "Two hundred ships, over the whole map and in one great fight", "motion": { "every": 30, "frames": 12 } }
 ]
