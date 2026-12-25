@@ -79,10 +79,10 @@ const FS_BAKE = `${HEAD}${NOISE}
 in vec2 vUv; out vec4 o; uniform vec4 uView; uniform float uPpu;
 float stars(vec2 w, float cell, float rm, float seed){
   vec2 g=w/cell; vec2 i=floor(g); float h=h2(i+seed);
-  if(h<.66) return 0.;
+  if(h<.6) return 0.;
   vec2 c=(i+.2+.6*vec2(h2(i+seed+7.1),h2(i+seed+3.7)))*cell;
-  float b=pow((h-.66)/.34,3.);
-  float rad=rm*(.5+b)*(.3+.85*sqrt(uPpu)); float r=max(rad,.75); float e=(rad/r); e*=e;
+  float b=pow((h-.6)/.4,3.);
+  float rad=rm*(.5+b)*(.3+1.15*sqrt(uPpu)); float r=max(rad,.75); float e=(rad/r); e*=e;
   float d=length(w-c)*uPpu;
   return b*e*exp(-d*d/(r*r))*1.4 + b*e*.25*exp(-d/(r*2.5));
 }
@@ -103,13 +103,16 @@ in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform vec4 uView; uniform vec3 
 void main(){
   vec4 b=texture(uT,vUv); vec2 w=uView.xy+vec2(vUv.x,1.-vUv.y)*uView.zw;
   vec3 tint=vec3(0.);
-  for(int i=0;i<9;i++){ vec2 d=w-uPl[i].xy; tint+=uPc[i]*exp(-dot(d,d)/(2.*170.*170.)); }
+  float shade=0.; vec2 sdir=normalize(vec2(.64,.77));
+  for(int i=0;i<9;i++){ vec2 d=w-uPl[i].xy; tint+=uPc[i]*exp(-dot(d,d)/(2.*170.*170.));
+    float al=dot(d,sdir); float pe=abs(d.x*sdir.y-d.y*sdir.x); float R=uPl[i].z;
+    shade=max(shade,smoothstep(R*(1.+al/(R*14.)),R*.35,pe)*step(0.,al)*exp(-al/(R*6.))); }
   vec3 col=vec3(.007,.010,.024);
   col+=b.r*(vec3(.06,.045,.15)+tint*.25)+b.g*(vec3(.05,.14,.2)+tint*.5);
   col+=tint*.016;
   col*=1.-b.a*.72;
   vec2 sd=(w-vec2(-160.,-190.))/900.; col+=vec3(1.,.8,.58)*.26*exp(-dot(sd,sd)*5.);
-  col*=.8;
+  col*=.92*(1.-shade*.8);
   col+=vec3(.86,.9,1.)*b.b*1.6;
   o=vec4(col,1.);
 }`;
@@ -117,7 +120,7 @@ void main(){
 // A planet: a lit, turning globe with air, its owner's lights on the night
 // side, and the owner's mark around it.
 const FS_PLANET = `${HEAD}${NOISE}${LIGHT}${QIN}
-uniform vec3 uA,uB,uCc,uAtm; uniform float uR;
+uniform vec3 uA,uB,uCc,uAtm; uniform float uR,uRing;
 float line(float d,float c,float w,float px){ return 1.-smoothstep(w-px*.6,w+px*.6,abs(d-c)); }
 void main(){
   float R=vB.z; vec2 u=vUv/R; float r=length(u); float style=vB.y; float seed=vB.w;
@@ -146,13 +149,24 @@ void main(){
     vec3 lit=base*(dif*1.25+.03);
     vec3 Hv=normalize(L+vec3(0.,0.,1.)); lit+=spec*pow(max(dot(N,Hv),0.),50.)*.9*dif;
     float night=1.-smoothstep(-.15,.3,nd);
-    float city=smoothstep(.6,.78,n3(P*13.+seed))*smoothstep(.35,.6,n3(P*4.+seed*2.));
-    lit+=own*ownK*night*(land*.8+.2)*city*2.4;
+    float city=smoothstep(.62,.8,n3(P*30.+seed))*smoothstep(.4,.62,n3(P*6.+seed*2.));
+    lit+=mix(own,vec3(1.),.25)*ownK*night*(land*.8+.2)*city*3.4;
     float fr=pow(1.-z,2.6); vec3 atm=mix(uAtm,own,ownK*.7);
     lit+=atm*fr*(.22+dif*1.0);
     for(int i=0;i<6;i++){ vec3 dl=vec3(uLt[i].xy-vW,6.); float att=uLt[i].z/(1.+dot(dl.xy,dl.xy)/uLt[i].w); lit+=(base+.05)*vec3(1.,.6,.28)*att*max(dot(N,normalize(dl)),0.)*.9; }
     lit=mix(lit,lit*2.2+vec3(1.3,1.2,1.05),vD.y*.85);
     float m=1.-smoothstep(1.-aa,1.+aa,r); col=lit*m; al=m;
+  }
+  if(uRing>.5){
+    float ca=cos(-.42), sa=sin(-.42); vec2 q=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y);
+    float rr=length(vec2(q.x,q.y/.28)); float fw=fwidth(rr)*1.5;
+    float band=smoothstep(1.34-fw,1.34+fw,rr)*(1.-smoothstep(1.98-fw,1.98+fw,rr));
+    float gaps=.5+.5*sin(rr*41.)*sin(rr*17.+1.); gaps*=1.-.9*(1.-smoothstep(.0,.035,abs(rr-1.66)));
+    float vis=band*(q.y>0.?1.:(1.-al));
+    float sh=1.-.9*smoothstep(1.02,.8,abs(dot(u,vec2(.77,-.64))))*step(0.,dot(u,vec2(.64,.77)));
+    vec3 rc=mix(uA,uCc,gaps)*(.5+.45*gaps)*sh*1.15;
+    float ra=vis*(.25+.6*gaps);
+    col=col*(1.-ra)+rc*ra; al=1.-(1.-al)*(1.-ra*.85);
   }
   float e=max(r-1.,0.);
   vec2 ld=u/max(r,1e-4); float sidef=smoothstep(-.9,.7,dot(ld,L.xy))*.8+.2;
@@ -190,6 +204,7 @@ void main(){
   vec3 base=a.rgb/a.a;
   base=mix(base,side*.92,d.b*(1.-grey*.6));
   base=mix(base,vec3(dot(base,vec3(.33)))*.85,grey);
+  base*=1.-vB.w*.45;
   float dif=max(dot(N,L),0.);
   vec3 Hv=normalize(L+vec3(0.,0.,1.)); float sp=pow(max(dot(N,Hv),0.),28.);
   vec3 c=base*(vec3(.15,.17,.23)+dif*1.22)+sp*.5*vec3(1.,.96,.9);
@@ -206,7 +221,7 @@ const FS_FX = `${HEAD}${NOISE}${QIN}
 void main(){
   int k=int(vB.y+.5); vec2 u=vUv; float r=length(u); vec3 c=vC.rgb; float a=0.; float I=0.;
   if(k==0){ I=max(exp(-r*r*4.6)-.01,0.); I+=.35*max(exp(-r*r*40.)-.0,0.)*step(r,1.); c*=I; }
-  else if(k==1){ float d=(r-vB.z)/vB.w; I=exp(-d*d)*step(r,1.); c*=I; }
+  else if(k==1){ float d=(r-vB.z)/vB.w; I=(exp(-d*d)+.3*exp(d*.22)*step(d,0.)*smoothstep(0.,.5,r))*step(r,1.); c*=I; }
   else if(k==2){ float t=clamp(1.-u.x*u.x,0.,1.); float w=exp(-u.y*u.y*6.)-.0025; I=max(w,0.)*t*t*(.6+.4*smoothstep(-1.,1.,u.x)); c=mix(c,vec3(1.),exp(-u.y*u.y*40.)*.6)*I; }
   else if(k==3){
     float age=vB.z; float sd=vB.w;
@@ -436,7 +451,7 @@ const texGlyph = (() => {
     const x = 8 + i * (GLYPH.w + 16) + GLYPH.w / 2, y = 64;
     const ox = x - 2 * U, oy = y - 3.5 * U;
     trace(d, ox, oy);
-    g.lineWidth = 19;
+    g.lineWidth = 17;
     g.strokeStyle = '#0f0';
     g.stroke();
     trace(d, ox, oy);
@@ -529,7 +544,7 @@ function tick() {
   for (const s of state.ships) {
     let tr = tracks.get(s.id);
     if (!tr) {
-      tr = { x: s.x, y: s.y, vx: 0, vy: 0, hit: -100, n: 0, h: new Float32Array(TRAIL * 3) };
+      tr = { x: s.x, y: s.y, vx: 0, vy: 0, hit: -100, max: s.hp, n: 0, h: new Float32Array(TRAIL * 3) };
       tracks.set(s.id, tr);
     }
     tr.vx = s.x - tr.x;
@@ -611,7 +626,16 @@ function build() {
     const hull = neutral ? s.id & 1 : s.side === 'red' ? 1 : 0;
     const col = SIDE[s.side], hot = HOT[s.side];
     const hit = tr ? clamp01(1 - (t - tr.hit) / 9) * (t >= tr.hit ? 1 : 0) : 0;
-    B.ships.push(s.x, s.y, c * 16, sn * 16, 8, hull, hit, 0, col[0], col[1], col[2], neutral ? 1 : 0);
+    if (tr && s.hp > tr.max) tr.max = s.hp;
+    const dmg = tr ? clamp01(1 - s.hp / tr.max) : 0;
+    B.ships.push(s.x, s.y, c * 16, sn * 16, 8, hull, hit, dmg, col[0], col[1], col[2], neutral ? 1 : 0);
+    if (dmg > 0.3) {
+      // A hurt ship burns where it was holed.
+      const ox = (rnd(s.id, 1.3) - 0.5) * 12, oy = (rnd(s.id, 2.9) - 0.5) * 5, fl = 0.5 + rnd(s.id, t >> 1);
+      const bx = s.x + c * ox - sn * oy, by = s.y + sn * ox + c * oy;
+      glow(B.over, bx, by, 3 + 4 * dmg, [1, 0.42, 0.1], 1.7 * dmg * fl);
+      glow(B.over, bx - c * 4, by - sn * 4, 6 + 3 * dmg, [1, 0.3, 0.06], 0.5 * dmg * fl);
+    }
     B.shade.push(s.x, s.y, c * 17, sn * 17, 11, 7, 0, 0, 0, 0, 0, 0.6);
     if (!neutral) glow(B.under, s.x, s.y, 17, col, 0.2);
     const speed = tr ? Math.min(1.3, Math.hypot(tr.vx, tr.vy) / 0.83) : 0;
@@ -834,6 +858,7 @@ function draw() {
     gl.uniform3fv(P.planet.u.uCc, wd[3]);
     gl.uniform3fv(P.planet.u.uAtm, wd[4]);
     gl.uniform1f(P.planet.u.uR, p.radius);
+    gl.uniform1f(P.planet.u.uRing, p.id === 8 ? 1 : 0);
     B.planet.draw();
   }
 
@@ -957,6 +982,11 @@ if (stepMode) {
   warm();
   while (state.tick < lead) tick();
   const saved = JSON.stringify(state);
+  const LOOKS = { 'planet-close': [10, 288, 260], 'planet-taken': [800, 225, 480], chain: [400, 115, 480], ships: [600, 270, 160] };
+  if (LOOKS[sceneName] && params.get('look') !== 'whole') {
+    [view.x, view.y, view.w] = LOOKS[sceneName];
+    view.h = (view.w * HEIGHT) / WIDTH;
+  }
   const again = () => {
     reset(JSON.parse(saved));
     while (state.tick < from) tick();
