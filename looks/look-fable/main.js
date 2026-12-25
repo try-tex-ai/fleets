@@ -79,9 +79,9 @@ const FS_BAKE = `${HEAD}${NOISE}
 in vec2 vUv; out vec4 o; uniform vec4 uView; uniform float uPpu;
 float stars(vec2 w, float cell, float rm, float seed){
   vec2 g=w/cell; vec2 i=floor(g); float h=h2(i+seed);
-  if(h<.6) return 0.;
+  if(h<.68) return 0.;
   vec2 c=(i+.2+.6*vec2(h2(i+seed+7.1),h2(i+seed+3.7)))*cell;
-  float b=pow((h-.6)/.4,3.);
+  float b=pow((h-.68)/.32,3.);
   float rad=rm*(.5+b)*(.3+1.15*sqrt(uPpu)); float r=max(rad,.75); float e=(rad/r); e*=e;
   float d=length(w-c)*uPpu;
   return b*e*exp(-d*d/(r*r))*1.4 + b*e*.25*exp(-d/(r*2.5));
@@ -278,6 +278,7 @@ void main(){
 const FS_TEXT = `${HEAD}${QIN}
 uniform sampler2D uT;
 void main(){
+  if(vD.z>1.5){ float a=vC.a*exp(-dot(vUv,vUv)*2.6); o=vec4(vC.rgb*a,a); return; }
   if(vD.z>.5){ o=vec4(vC.rgb*vC.a,vC.a); return; }
   vec2 uv=vec2(mix(vB.z,vB.w,vUv.x*.5+.5),mix(vD.x,vD.y,vUv.y*.5+.5));
   vec4 t=texture(uT,uv); float a=max(t.r,t.g)*vC.a;
@@ -792,8 +793,10 @@ function build() {
     for (const side of ['blue', 'red', 'neutral']) if (side !== p.owner && counts[side][p.id] > n) [other, n] = [side, counts[side][p.id]];
     const pc = planetColour(p.id, t);
     const ink = [0.94 + 0.06 * pc[0], 0.95 + 0.05 * pc[1], 0.96 + 0.04 * pc[2]];
-    number(own, p.x, other ? p.y - 10.5 : p.y, 22, ink);
-    if (other) number(n, p.x, p.y + 11, 21, [SIDE[other][0] * 0.75 + 0.25, SIDE[other][1] * 0.75 + 0.25, SIDE[other][2] * 0.75 + 0.25]);
+    const cs = Math.max(0.62, Math.sqrt(view.w / WIDTH));
+    B.text.push(p.x, p.y, 30 * cs, 0, (other ? 34 : 24) * cs, 0, 0, 0, 0.01, 0.015, 0.03, 0.6, 0, 0, 2, 0);
+    number(own, p.x, other ? p.y - 12.5 * cs : p.y, 26 * cs, ink);
+    if (other) number(n, p.x, p.y + 12.5 * cs, 24 * cs, [SIDE[other][0] * 0.75 + 0.25, SIDE[other][1] * 0.75 + 0.25, SIDE[other][2] * 0.75 + 0.25]);
   }
   if (whole) {
     // Who is winning: one bar, each side's ships at its end.
