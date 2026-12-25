@@ -123,7 +123,7 @@ void main(){ vec2 p=far.xy+vec2(uv.x,1.-uv.y)*far.zw, at0=(p-from.xy)/from.zw;
 // o: what it is made of (its root), and how its own lights shine
 // (No integer %: it stops the software renderer that the checks use.)
 // o2: how it slopes to the east and to the pole, its clouds, how smooth it is
-const WIDE = 768, KINDS = 6;
+const WIDE = 640, KINDS = 6;
 const SHAPE = `in vec2 uv;
 const mat3 M=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
 vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
