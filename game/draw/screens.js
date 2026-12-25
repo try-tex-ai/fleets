@@ -115,10 +115,21 @@ export function drawTitle(ctx, ui) {
   ctx.fillText('Press Enter for Normal.', WIDTH / 2, 550);
 }
 
-// "blue took every planet and ship of red" -> "You took every planet and ship of the rival"
+// What the player reads for each way a match ends, by the rules' own reason
+// (judge and timeUp in rules/match.js). One short line, at 32 px or less.
+const REASON = {
+  'blue took every planet and ship of red': 'The rival lost every planet and ship.',
+  'red took every planet and ship of blue': 'You lost every planet and ship.',
+  'both sides were wiped out at once': 'You and the rival wiped each other out.',
+  'time ran out and blue held more planets': 'Time ran out, and you held more planets.',
+  'time ran out and red held more planets': 'Time ran out, and the rival held more planets.',
+  'time ran out and blue held more ships': 'Time ran out, and you had more ships.',
+  'time ran out and red held more ships': 'Time ran out, and the rival had more ships.',
+  'time ran out with both sides even': 'Time ran out with you and the rival level.',
+};
+
 export function tellReason(reason) {
-  const said = String(reason).replace(/\bblue\b/g, 'you').replace(/\bred\b/g, 'the rival');
-  return said.charAt(0).toUpperCase() + said.slice(1) + '.';
+  return REASON[reason] ?? 'The match is over.';
 }
 
 // The end screen; ui.level is the level just played, and is marked.
