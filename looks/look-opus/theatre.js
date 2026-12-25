@@ -91,7 +91,7 @@ export function stage(th, state, out) {
   const at = new Map(state.ships.map((s) => [s.id, s]));
 
   for (const p of state.planets) {
-    const c = FIRE[WHO[p.owner]], k = p.owner === 'neutral' ? 0.05 : 0.5;
+    const c = FIRE[WHO[p.owner]], k = p.owner === 'neutral' ? 0.03 : 0.3;
     lights.add(p.x, p.y, p.radius * 4.6, 0, c[0] * k, c[1] * k, c[2] * k, 0);
     const s = th.siege[p.id];
     if (s > 0) lights.add(p.x, p.y, p.radius * 3, 0, 1.6 * s, 0.6 * s, 0.15 * s, 0);
@@ -102,8 +102,8 @@ export function stage(th, state, out) {
     ships.add(s.x, s.y, o.h, o.roll, o.form, side, hurt > 0.35 ? hurt : 0, -1, 0, 0, 0, 1);
     if (side === 2) continue;
     const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = s.planet === null ? 1.25 : 0.8;
-    trail(out, side, s.x, s.y, o.h, o.past, away * 0.75);
-    lights.add(s.x - co * 13, s.y - si * 13, 24, 0, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0);
+    trail(out, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.4));
+    lights.add(s.x - co * 13, s.y - si * 13, 20, 0, c[0] * 0.2, c[1] * 0.2, c[2] * 0.2, 0);
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
       const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
       const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
