@@ -267,15 +267,15 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     float hole=smoothstep(a*1.25-.38,a*1.25+.1,n.r*.75+n2*.3+(1.-r)*.10); 
     float heat=body*hole*(1.-a*.80); float cov=smoothstep(.02,.30,body*hole);
     vec3 c=burn(clamp(heat*(1.05+.5*n2),0.,1.)); c=mix(c,K.rgb*(heat*heat*3.),.22);
-    vec2 u=(at-view.xy)/view.zw; vec3 soot=vec3(.045,.036,.034)*(1.+texture(light,vec2(u.x,1.-u.y)).rgb*2.);
+    vec2 u=(at-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; vec3 soot=vec3(.040,.030,.028)*(1.+l*2./(1.+l*.6));
     o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }
   else if(k<3.5){ // smoke, lit by the sun and by what burns near it
     if(r>1.) discard; vec2 s=vec2(fract(B.w*5.31),fract(B.w*9.17)); vec2 w=texture(tile,q*.14+s-a*.04).rg-.5; vec2 e=normalize(SUN-at)*.10; float c0=cos(B.x),s0=sin(B.x); e=vec2(c0*e.x+s0*e.y,-s0*e.x+c0*e.y);
     float n=texture(tile,q*.2+s+w*.3).b, m=texture(tile,(q+e)*.2+s+w*.3).b;
-    float den=smoothstep(.30,.72,n*(1.25-.35*a)-r*.32)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb;
+    float den=smoothstep(.30,.72,n*(1.25-.35*a)-r*.32)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; l/=1.+l*.8;
     o=vec4((vec3(.050,.046,.052)+vec3(.60,.42,.27)*clamp((n-m)*2.6+.10,0.,1.)+l*.16)*K.rgb*den,den*.72); }
   else if(k<4.5){ // a ring of pressure, thin and broken
-    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/max(.7,sz.x*.022*(1.+a)))+.22*smoothstep(.45,.93,r)*step(r,.93)*(1.-a); 
+    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/clamp(sz.x*.022*(1.+a),.7,1.9))+.10*smoothstep(.45,.93,r)*step(r,.93)*(1.-a); 
     o=vec4(K.rgb*w*g*tear*step(r,1.),0.); }
   else if(k<5.5){ float e=max(0.,1.-abs(q.y)); float en=smoothstep(1.,.86,abs(q.x)); o=vec4((K.rgb*pow(e,3.)+vec3(1.)*pow(e,14.)*1.4)*K.a*en,0.); } // a beam
   else { // a glare: a hard core with long thin arms
@@ -297,7 +297,7 @@ float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return 
 void main(){ vec2 p=view.xy+vec2(uv.x,1.-uv.y)*view.zw; vec2 b=bend(p,w0)+bend(p,w1)+bend(p,w2); vec2 u=uv-vec2(b.x,-b.y)/view.zw;
   vec3 c=texture(scene,u).rgb+texture(bloom,u).rgb*.24;
   float v=length((uv-.5)*vec2(1.,.8)); c*=1.-.55*smoothstep(.35,.85,v);
-  c*=1.12; float top=max(c.r,max(c.g,c.b)); c=mix(c,vec3(top),smoothstep(1.4,9.,top)*.55); // the hottest light goes white
+  c*=1.12; float top=max(c.r,max(c.g,c.b)); c=mix(c,vec3(top),smoothstep(2.5,14.,top)*.45); // the hottest light goes white
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=clamp(mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.16),0.,1.); c=pow(c,vec3(1./2.05));
   c+=(h(gl_FragCoord.xy+fract(t*.618)*91.)-.5)*.018; o=vec4(c,1.); }`;
 

@@ -101,7 +101,7 @@ export function stage(th, state, out) {
     const o = th.ships[s.id], side = WHO[s.side], hurt = clamp(1 - s.hp / 10);
     ships.add(s.x, s.y, o.h, o.roll, o.form, side, hurt > 0.35 ? hurt : 0, -1, 0, 0, 0, 1);
     if (side === 2) continue;
-    const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = s.planet === null ? 1.25 : 0.8;
+    const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = s.planet === null ? 1.2 : 0.6;
     trail(out, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.4));
     lights.add(s.x - co * 13, s.y - si * 13, 20, 0, c[0] * 0.2, c[1] * 0.2, c[2] * 0.2, 0);
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
@@ -145,8 +145,8 @@ function shot(f, a, c, at, { fx, fire, lights }) {
     if (a < 9) {
       const k = (1 - a / 9) ** 1.5, s = Math.min(9, d * 0.3);
       fx.add(x + ux * (s + d) / 2, y + uy * (s + d) / 2, Math.max(1, (d - s) / 2), 1.1 + 1.7 * k, h, BEAM, 0, 0, 0.12, 0.5, 1, 3.6 * k);
-      fx.add(x + ux * s, y + uy * s, 7, 7, 0, GLOW, 0, 0, 0.3, 0.7, 1, 1.8 * k);
-      lights.add((x + tx) / 2, (y + ty) / 2, 34, 0, 0.25 * k, 0.9 * k, 1.7 * k, 0);
+      fx.add(x + ux * s, y + uy * s, 6, 6, 0, GLOW, 0, 0, 0.2, 0.6, 1, 1.1 * k);
+      lights.add((x + tx) / 2, (y + ty) / 2, 34, 0, 0.12 * k, 0.45 * k, 0.9 * k, 0);
     }
   } else { // two heavy slugs
     land = 9;
@@ -164,7 +164,7 @@ function shot(f, a, c, at, { fx, fire, lights }) {
   if (b < 0) return;
   if (b < 8) {
     fx.add(tx, ty, 9, 9, hash(f.n) * 3, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.4, c[2] * 0.5 + 0.2, 0.55 * (1 - b / 8));
-    lights.add(tx, ty, 30, 0, 1.6 * (1 - b / 8), 1 * (1 - b / 8), 0.5 * (1 - b / 8), 0);
+    lights.add(tx, ty, 30, 0, 0.8 * (1 - b / 8), 0.45 * (1 - b / 8), 0.2 * (1 - b / 8), 0);
   }
   if (b < 15) for (let i = 0; i < 4; i++) {
     const g = h + Math.PI + (hash(f.n, i + 5) - 0.5) * 2.4, v = 6 + 15 * hash(f.n, i + 9), m = v * ease(b / 15);
@@ -217,12 +217,12 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
 
 function taken(f, a, c, { fx, fire, lights }, waves) {
   const { x, y, r } = f;
-  const k = Math.exp(-a / 26), w = c.map((v) => v * 0.6 + 0.4);
+  const k = Math.exp(-a / 26), w = c.map((v) => v * 0.8 + 0.2);
   lights.add(x, y, r * 9, 0, w[0] * 5 * k, w[1] * 5 * k, w[2] * 5 * k, 0);
   if (a < 34) fx.add(x, y, r * 5.5, r * 3.2, 0, GLARE, 0, 0, ...w, 3.2 * (1 - a / 34) ** 2);
-  for (const [lag, size, power, life] of [[0, 6.4, 3.2, 85], [9, 4.6, 1.8, 80], [22, 3.4, 1.2, 80]]) {
+  for (const [lag, size, power, life, flat] of [[0, 8.5, 4.5, 100, 0.34], [7, 6, 2.6, 95, 0.34], [0, 3.6, 1.6, 46, 1], [26, 4.4, 1.8, 90, 0.34]]) {
     const b = a - lag;
-    if (b >= 0 && b < life) { const s = r * (1 + size * ease(b / life)); fx.add(x, y, s, s, lag, RING, b / life, f.n % 7 / 7 + lag, ...w, power * (1 - b / life) ** 1.5); }
+    if (b >= 0 && b < life) { const s = r * (1 + size * ease(b / life)); fx.add(x, y, s, s * flat, 0.12, RING, b / life, f.n % 7 / 7 + lag, ...w, power * (1 - b / life) ** 1.5); }
   }
   for (let i = 0; i < 70; i++) {
     const life = 45 + 100 * hash(f.n, i), g = hash(f.n, 100 + i) * TAU, m = r + r * (1 + 4 * hash(f.n, 200 + i) ** 2) * ease(a / life), q = 1 - a / life;
