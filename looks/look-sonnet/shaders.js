@@ -44,9 +44,11 @@ void main(){
  float n2=fbm(vec3(q*1.7+w.yx*2.6,11.));
  float band=exp(-pow(((p.y-360.)+(p.x-640.)*.38)/250.,2.));
  vec3 col=vec3(.006,.008,.022);
- col+=vec3(.012,.075,.125)*smoothstep(.38,.85,n)*(.45+band);
- col+=vec3(.12,.025,.13)*smoothstep(.45,.82,n2)*(.35+band*.9);
- col+=vec3(.20,.085,.035)*pow(smoothstep(.5,.9,fbm(vec3(q*3.1+w*2.,5.))),2.)*band*1.3;
+ col+=vec3(.018,.12,.20)*smoothstep(.38,.85,n)*(.45+band);
+ col+=vec3(.19,.035,.21)*smoothstep(.45,.82,n2)*(.35+band*.9);
+ col+=vec3(.34,.14,.05)*pow(smoothstep(.5,.9,fbm(vec3(q*3.1+w*2.,5.))),2.)*band*1.3;
+ float wisp=fbm(vec3(q*6.+w*5.,41.));
+ col+=vec3(.02,.05,.085)*smoothstep(.5,.8,wisp)*smoothstep(.3,.7,n+n2*.5)*1.4+vec3(.07,.025,.06)*smoothstep(.55,.85,fbm(vec3(q*9.+w*6.,3.)))*n2;
  float dust=smoothstep(.45,.7,fbm(vec3(q*2.6+w*3.,23.)));
  col*=1.-dust*.72*band;
  col+=vec3(.05,.09,.14)*pow(max(0.,1.-abs(fbm(vec3(q*4.+w*3.,31.))-.5)*5.),3.)*band*.5*(1.-dust);
@@ -207,8 +209,8 @@ void main(){
   vec3 air=uKind<.5?vec3(.25,.55,1.):uKind<1.5?vec3(1.,.35,.12):uKind<2.5?vec3(.95,.7,.45):uKind<3.5?vec3(.5,.8,1.):uKind<4.5?vec3(.5,.45,.5):vec3(.3,.9,.7);
   float fres=pow(1.-n.z,2.6);
   col=mix(col,air*(.15+day*1.1),fres*.75);
-  col+=own*pow(1.-n.z,2.2)*(side>.5?1.15:.2);
-  col+=alb*lightsAt(wp0+vec3(0,0,n.z*R),n)*2.2;
+  col+=own*pow(1.-n.z,3.)*(side>.5?.75:.15);
+  col+=alb*lightsAt(wp0+vec3(0,0,n.z*R),n)*.7;
   // the taking: a burning front
   if(uWipe<1.) col+=mix(uOwner,vec3(1),.5)*exp(-abs(front)*9.)*3.5*(1.-uWipe*.6);
   al=clamp((R-length(p))/uPx+.5,0.,1.); col*=al;
@@ -217,9 +219,9 @@ void main(){
   // halo of air
   float sunside=clamp(dot(normalize(p),normalize(SUN.xy))*.6+.55,0.,1.);
   vec3 air=uKind<.5?vec3(.25,.55,1.):uKind<1.5?vec3(1.,.35,.12):uKind<2.5?vec3(.95,.7,.45):uKind<3.5?vec3(.5,.8,1.):uKind<4.5?vec3(.45,.4,.5):vec3(.3,.9,.7);
-  vec3 c=mix(air,own,side>.5?.7:0.);
+  vec3 c=mix(air,own,side>.5?.55:0.);
   col+=c*exp(-max(d,0.)/(R*.11))*(.15+sunside*.75)*(1.-al);
-  col+=own*exp(-max(d,0.)/(R*.34))*(side>.5?.22:0.)*(1.-al);
+  col+=own*exp(-max(d,0.)/(R*.3))*(side>.5?.1:0.)*(1.-al);
  }
  if(uKind>1.5&&uKind<2.5){
   vec4 rg=rings(p,R);
@@ -235,12 +237,12 @@ void main(){
   float filled=turn<=uStrength+.001?1.:.22;
   float m=0.;
   if(side>.5&&side<1.5){
-   m=smoothstep(uPx,-uPx*.2,abs(rr)-1.5)+.55*smoothstep(uPx,-uPx*.2,abs(rr-4.2)-.6);
+   m=smoothstep(uPx,-uPx*.2,abs(rr)-1.1)+.55*smoothstep(uPx,-uPx*.2,abs(rr-3.8)-.45)+.2*exp(-abs(rr)/2.2);
   }else if(side>1.5){
    float n=floor(R*.42);
    float t=abs(fract(turn*n)-.5)*2.; 
-   float edge=rr-(1.-t)*4.6;
-   m=smoothstep(uPx,-uPx*.2,abs(edge)-1.5);
+   float edge=rr-(1.-t)*4.;
+   m=smoothstep(uPx,-uPx*.2,abs(edge)-.8)*.9+.22*exp(-abs(edge)/2.2);
   }else{
    float dash=smoothstep(.35,.45,abs(fract(turn*R*.5)-.5));
    m=smoothstep(uPx,-uPx*.2,abs(rr)-.8)*dash*.8;
@@ -262,7 +264,7 @@ void main(){
  float cb=cos(iA.w), sb=sin(iA.w), c=cos(iA.z), s=sin(iA.z);
  vec3 p=aPos*iB.w, n=aNor;
  p.yz=vec2(p.y*cb-p.z*sb, p.y*sb+p.z*cb); n.yz=vec2(n.y*cb-n.z*sb, n.y*sb+n.z*cb);
- vec2 out2=aOut*uEdge*max(.75,uPx*1.25);
+ vec2 out2=aOut*uEdge*clamp(uPx*1.15,.3,.95);
  p.xy+=out2;
  vec3 w=vec3(c*p.x-s*p.y, s*p.x+c*p.y, p.z);
  vN=vec3(c*n.x-s*n.y, s*n.x+c*n.y, n.z);
@@ -278,18 +280,18 @@ uniform float uEdge, uTick;
 float line(float x, float w){float f=fwidth(x);return 1.-smoothstep(w,w+f*1.2,abs(x));}
 void main(){
  int side=int(vSide+.5), m=int(vMat+.5);
- vec3 teamA=side==0?vec3(.02,.36,1.0):side==1?vec3(.95,.10,.015):vec3(.30,.33,.40);
+ vec3 teamA=side==0?vec3(.02,.36,1.0):side==1?vec3(1.,.20,.01):vec3(.30,.33,.40);
  vec3 glowC=side==0?vec3(.25,.85,1.):side==1?vec3(1.,.50,.08):vec3(.7,.75,.85);
  if(uEdge>0.){o=vec4(.003,.005,.012,1);return;}
  vec3 n=normalize(vN);
  vec3 base; float spec=.5, gloss=28.; vec3 emit=vec3(0);
- if(m==0){base=side==0?vec3(.62,.72,.88):side==1?vec3(.90,.30,.06):vec3(.45,.47,.52);}
+ if(m==0){base=side==0?vec3(.92,.90,.86):side==1?vec3(.62,.035,.03):vec3(.45,.47,.52);}
  else if(m==1){base=teamA;}
- else if(m==2){base=side==0?vec3(.09,.13,.24):side==1?vec3(.15,.055,.055):vec3(.12,.13,.16);spec=.35;}
+ else if(m==2){base=side==0?vec3(.09,.13,.24):side==1?vec3(.075,.045,.06):vec3(.12,.13,.16);spec=.35;}
  else if(m==3){base=vec3(.02);emit=glowC*(1.1+.5*n.z);spec=1.2;gloss=60.;}
  else if(m==4){base=vec3(.05);emit=glowC*(1.9+.35*sin(uTick*.15+vW.x));}
  else if(m==5){base=vec3(.05);emit=glowC*3.2;}
- else {base=side==0?vec3(.80,.90,1.):side==1?vec3(1.,.62,.25):vec3(.6,.62,.68);spec=1.;gloss=40.;}
+ else {base=side==0?vec3(.80,.90,1.):side==1?vec3(1.,.68,.22):vec3(.6,.62,.68);spec=1.;gloss=40.;}
  if(m<3){
   // plating seams and small ports
   float seam=max(line(fract(vL.x/3.7+.18)-.5,.035),line(abs(vL.y)-2.75,.07)*step(vL.x,3.));
@@ -305,8 +307,8 @@ void main(){
  vec3 col=base*(dif*vec3(1.85,1.66,1.42)+amb*1.6)*low;
  col+=vec3(1.,.9,.75)*spec*pow(max(0.,dot(n,h)),gloss)*.8;
  float rim=pow(1.-clamp(n.z,0.,1.),2.);
- col+=teamA*rim*.55+vec3(.15,.3,.6)*rim*max(0.,dot(n.xy,vec2(.6,.7)))*.8;
- col+=base*lightsAt(vW,n)*2.4;
+ col+=teamA*rim*.35+vec3(.15,.3,.6)*rim*max(0.,dot(n.xy,vec2(.6,.7)))*.8;
+ col+=base*lightsAt(vW,n)*1.3;
  col+=emit+vec3(2.5,2.2,1.8)*vHit*.6;
  o=vec4(col,1);
 }`;
@@ -347,8 +349,8 @@ void main(){
   float body=smoothstep(.95,.35,r+(.55-n)*1.25);
   float heat=clamp((1.-t*1.35)+(n-.5)*1.3-r*.45+(n2-.5)*.4,0.,1.);
   vec3 c=mix(vec3(.10,.018,.02),vec3(.85,.13,.015),smoothstep(0.,.32,heat));
-  c=mix(c,vec3(3.,1.15,.18),smoothstep(.3,.62,heat));
-  c=mix(c,vec3(5.,4.2,2.8),smoothstep(.66,.95,heat));
+  c=mix(c,vec3(2.1,.75,.08),smoothstep(.3,.66,heat));
+  c=mix(c,vec3(3.2,2.5,1.5),smoothstep(.72,1.,heat));
   c=mix(c,c*C*1.6,.22);
   float a=body*(1.-smoothstep(.55,1.,t));
   res=vec4(c*a,a*(1.-heat*.75));
@@ -362,9 +364,9 @@ void main(){
   float k=max(0.,1.-abs(p.y))*smoothstep(0.,.9,x)*smoothstep(1.,.85,x);
   res=vec4((C*k+vec3(1)*pow(k,4.))*S,0);
  }else if(type==4){ // shock ring
-  float w=max(uPx*1.2/vH.x, .09*(1.-t)+.015);
+  float w=max(uPx*1.1/vH.x, .06*(1.-t)+.01);
   float n=noise(vec3(atan(p.y,p.x)*4.+seed*9.,seed,t*3.));
-  float k=exp(-pow((r-.9)/w,2.))+.22*smoothstep(.35,.9,r)*step(r,.9);
+  float k=exp(-pow((r-.9)/w,2.))+.07*smoothstep(.55,.9,r)*step(r,.9);
   res=vec4(C*k*S*(.65+.7*n)*(1.-t)*(1.-t),0);
  }else if(type==5){ // hull fragment
   float e=max(max(p.x*.9+p.y*.5, -p.x*.7+p.y*.8), -p.y*1.1-p.x*.1);
@@ -426,7 +428,7 @@ void main(){
  vec2 uv=vUv-off*vec2(1,-1)/uView.zw;
  vec2 ca=(uv-.5)*dot(uv-.5,uv-.5)*.004+off*vec2(1,-1)/uView.zw*.35;
  vec3 c=vec3(texture(uT,uv+ca).r,texture(uT,uv).g,texture(uT,uv-ca).b);
- c+=texture(uB,uv).rgb*.85;
+ c+=texture(uB,uv).rgb*.5;
  c+=uFlash*vec3(.5,.42,.35);
  // filmic curve that keeps colour
  float l=max(c.r,max(c.g,c.b));
@@ -446,7 +448,7 @@ layout(location=2) in vec4 iC;
 uniform vec4 uView; out vec2 vP; flat out vec4 vB, vC; flat out vec2 vH;
 void main(){
  vec2 c=vec2(gl_VertexID&1,(gl_VertexID>>1)&1)*2.-1.;
- vP=c*iA.zw; vB=iB; vC=iC; vH=iA.zw;
+ vB=iB; vC=iC; vH=iA.zw; vP=c*(iA.zw+(int(iB.x+.5)<3?vec2(6):vec2(0)));
  vec2 u=(iA.xy+vP-uView.xy)/uView.zw;
  gl_Position=vec4(u.x*2.-1.,1.-u.y*2.,0,1);
 }`;
@@ -459,7 +461,7 @@ void main(){
   vec4 s=texture(uT,uv);
   o=vec4(vC.rgb*s.g*s.a, s.a)*vC.a; return;
  }
- vec2 h=vH-2.; float d;
+ float s=vH.y/22.; vec2 h=vH-2.; float d;
  if(k==0){ vec2 q=abs(p)-h+h.y; d=length(max(q,0.))+min(max(q.x,q.y),0.)-h.y; }          // blue: round ends
  else if(k==1){ vec2 q=abs(p); d=max(q.y-h.y, (q.x-h.x)*.83+q.y*.56); }                   // red: pointed ends
  else if(k==2){ vec2 q=abs(p)-h+3.; d=length(max(q,0.))+min(max(q.x,q.y),0.)-3.; }        // no one: square
@@ -467,9 +469,9 @@ void main(){
   vec2 q=abs(p)-vH; float a=clamp(.5-max(q.x,q.y)/uPx,0.,1.); o=vec4(vC.rgb,1)*a*vC.a; return; }
  float body=clamp(.5-d/uPx,0.,1.);
  float edge=clamp(.5-(abs(d+.2)-1.7)/uPx,0.,1.);
- float halo=exp(-max(d,0.)/3.)*.5*(1.-body);
+ float halo=exp(-max(d,0.)/2.5)*.55*smoothstep(8.*s,3.*s,d)*(1.-body);
  vec3 fill=vC.rgb*.14+vec3(.004,.006,.015);
- vec3 col=fill*body*.9; float a=body*.88+halo;
+ vec3 col=fill*body*.8; float a=body*.8+halo;
  col=col*(1.-edge)+vC.rgb*edge; a=a*(1.-edge)+edge;
  o=vec4(col,a)*vC.a;
 }`;

@@ -109,9 +109,9 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const flick = hash(s.id, tick >> 1);
       for (const [dx, dy, w] of DRIVES[outline]) {
         const x = s.x + (c * dx - sn * dy * cb) * grow, y = s.y + (sn * dx + c * dy * cb) * grow;
-        const len = (4.5 + 5 * flying + flick * 2.2) * (s.side === 'neutral' ? 0.4 : 1) * (outline ? 1.2 : 1);
+        const len = (3.2 + 6 * flying + flick * 1.6) * (s.side === 'neutral' ? 0.4 : 1) * (outline ? 1.2 : 1);
         sprite(L.under, x - c * len * 0.85, y - sn * len * 0.85, len, w * 1.15, angle, 6, 0, flick, col, thrust);
-        sprite(glow, x, y, w * 2.6, w * 2.6, 0, 0, 0, 0, col, 0.55 * thrust);
+        sprite(glow, x, y, w * 2.2, w * 2.2, 0, 0, 0, 0, col, (0.2 + 0.3 * flying) * thrust);
         // the path this drive has flown
         if (!m || s.side === 'neutral') continue;
         const count = Math.min(m.n, flying > 0 ? TRAIL : 22);
@@ -125,7 +125,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
           const nx = -ddy / l, ny = ddx / l;
           const a = 1 - k / count;
           const w0 = w * (0.35 + 0.65 * pa), w1 = w * (0.35 + 0.65 * a);
-          const k0 = pa * pa * (0.42 + 0.3 * flying), k1 = a * a * (0.42 + 0.3 * flying);
+          const k0 = pa * pa * (0.25 + 0.45 * flying), k1 = a * a * (0.25 + 0.45 * flying);
           const v = (X, Y, al, e) => put(L.trail, X, Y, col[0], col[1], col[2], al, e);
           v(px + pnx * w0, py + pny * w0, k0, 1); v(px - pnx * w0, py - pny * w0, k0, -1); v(qx + nx * w1, qy + ny * w1, k1, 1);
           v(qx + nx * w1, qy + ny * w1, k1, 1); v(px - pnx * w0, py - pny * w0, k0, -1); v(qx - nx * w1, qy - ny * w1, k1, -1);
@@ -153,14 +153,14 @@ export function createRenderer(canvas, { calm = false } = {}) {
         sprite(glow, sx + (dx / d) * reach * f, sy + (dy / d) * reach * f, 7, 7, 0, 0, 0, 0, c, 1.0);
       }
       if (t < 4) {
-        sprite(glow, sx, sy, 9, 9, 0, 0, 0, 0, c, 1.5 * (1 - t / 4));
+        sprite(glow, sx, sy, 7, 7, 0, 0, 0, 0, c, 0.9 * (1 - t / 4));
         light(sx, sy, 8, 30, c, 0.5 * (1 - t / 4));
       }
       const hitAt = e.side === 'blue' ? 0 : 6;
       const h = t - hitAt;
       if (h >= 0 && h < 8) {
         const k = 1 - h / 8;
-        sprite(glow, e.tx, e.ty, 6 + h, 6 + h, 0, 0, 0, 0, c, 1.6 * k);
+        sprite(glow, e.tx, e.ty, 5 + h * 0.6, 5 + h * 0.6, 0, 0, 0, 0, c, 0.8 * k);
         for (let i = 0; i < 3; i++) {
           const b = a + Math.PI + (hash(e.born + i, e.target) - 0.5) * 2.6;
           const r = 3 + h * (1.3 + hash(i, e.born) * 1.6);
@@ -181,7 +181,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
         const h = t - 12, p = state.planets[e.planet];
         const k = Math.max(0, 1 - h / 28);
         if (h < 22) sprite(fire, e.tx, e.ty, 4 + 6 * Math.min(1, h / 8), 4 + 6 * Math.min(1, h / 8), e.seed * 6, 1, h / 22, e.seed, [1, 0.6, 0.3], 1);
-        if (h < 6) sprite(glow, e.tx, e.ty, 20, 20, 0, 0, 0, 0, [1, 0.6, 0.25], 1.2 * (1 - h / 6));
+        if (h < 6) sprite(glow, e.tx, e.ty, 20, 20, 0, 0, 0, 0, [1, 0.6, 0.25], 0.6 * (1 - h / 6));
         scars[e.planet].push([(e.tx - p.x) / p.radius, (e.ty - p.y) / p.radius, k]);
       }
     }
@@ -194,8 +194,8 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const c = TEAM[b.side];
       if (t < 9) {
         const k = 1 - t / 9;
-        sprite(glow, x, y, (30 + t * 2) * big, (30 + t * 2) * big, 0, 0, 0, 0, [1, 0.78, 0.5], 2.6 * k * k);
-        sprite(glow, x, y, 46 * big * k, 2.2, seed * 6, 0, 0, 0, [1, 0.85, 0.7], 2 * k);
+        sprite(glow, x, y, (22 + t * 2) * big, (22 + t * 2) * big, 0, 0, 0, 0, [1, 0.62, 0.3], 1.4 * k * k);
+        sprite(glow, x, y, 44 * big * k, 1.8, seed * 6, 0, 0, 0, [1, 0.85, 0.7], 1.5 * k);
       }
       if (t < 44) {
         const q = t / 44, r = (8 + 15 * (1 - Math.exp(-t / 7))) * big;
@@ -209,7 +209,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
       }
       if (t < 26) {
         const r = (8 + 40 * big * (1 - Math.exp(-t / 9)));
-        sprite(fire, x, y, r, r, 0, 4, t / 26, seed, [0.6 + c[0] * 0.4, 0.55 + c[1] * 0.4, 0.5 + c[2] * 0.4], 1.1 * big);
+        sprite(fire, x, y, r, r, 0, 4, t / 26, seed, [0.6 + c[0] * 0.4, 0.55 + c[1] * 0.4, 0.5 + c[2] * 0.4], 0.55 * big);
         if (t < 16 && waves.length < 8) waves.push([x, y, r, 3.2 * big * (1 - t / 16)]);
       }
       const sparks = big > 1 ? 16 : 10;
@@ -309,14 +309,16 @@ export function createRenderer(canvas, { calm = false } = {}) {
 
   // Counts over everything: whose by shape and colour, how many in figures.
   function buildUi(state) {
+    const unit = Math.max(0.5, Math.sqrt(view[2] / 1280));
     const tag = (x, y, side, n, k = 1) => {
+      k *= unit;
       const text = String(n);
       const c = MARK[side];
-      const hh = 20 * k, adv = 17 * k;
+      const hh = 21 * k, adv = 19 * k;
       const hw = Math.max(hh * (side === 'red' ? 1.55 : 1.1), (text.length * adv) / 2 + (side === 'red' ? 14 : 9) * k);
-      put(L.ui, x, y, hw + 2, hh + 2, SIDE[side], 0, 0, 0, c[0], c[1], c[2], 1);
+      put(L.ui, x, y, hw + 2 * k, hh + 2 * k, SIDE[side], 0, 0, 0, c[0], c[1], c[2], 1);
       for (let i = 0; i < text.length; i++) {
-        put(L.ui, x + (i - (text.length - 1) / 2) * adv, y, 11 * k, 16 * k, 3, Number(text[i]), 0, 0, 1, 1, 1, 1);
+        put(L.ui, x + (i - (text.length - 1) / 2) * adv, y, 13 * k, 19 * k, 3, Number(text[i]), 0, 0, 1, 1, 1, 1);
       }
     };
     const here = state.planets.map(() => ({ blue: 0, red: 0, neutral: 0 }));
@@ -325,12 +327,12 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const c = here[p.id];
       tag(p.x, p.y, p.owner, c[p.owner]);
       const others = ['blue', 'red'].filter((s) => s !== p.owner && c[s] > 0);
-      others.forEach((s, i) => tag(p.x + (others.length > 1 ? (i ? 34 : -34) : 0), p.y + p.radius + (p.y > 660 ? -p.radius * 2 - 24 : 24), s, c[s], 0.9));
+      others.forEach((s, i) => tag(p.x + (others.length > 1 ? (i ? 34 : -34) * unit : 0), p.y + p.radius + (p.y > 660 ? -p.radius * 2 - 24 : 22), s, c[s], 0.9));
       // how fast it builds: one spark for each size
       if (p.owner !== 'neutral') {
         const m = MARK[p.owner];
         for (let i = 0; i < p.size; i++) {
-          put(L.ui, p.x + (i - (p.size - 1) / 2) * 9, p.y - 29, 3, 3, p.owner === 'red' ? 1 : 0, 0, 0, 0, m[0], m[1], m[2], 1);
+          put(L.ui, p.x + (i - (p.size - 1) / 2) * 8 * unit, p.y - 27 * unit, 2.6 * unit, 2.6 * unit, p.owner === 'red' ? 1 : 0, 0, 0, 0, m[0], m[1], m[2], 1);
         }
       }
     }
