@@ -14,9 +14,10 @@
 // Round a planet, from its edge outwards: the owner's ring, the ships that
 // circle it (to CLEAR), then its shield, the counts above, build marks below.
 //
-// What costs much to draw (glows, gradients, the large words, the buttons) is
-// drawn once, to a small canvas of its own: see sprite(). The rehearsal
-// (index.js) makes them, so a match makes none.
+// What costs much to draw (the large words, their glow, the buttons) is drawn
+// once, to a small canvas of its own: see sprite(). Those are for the start
+// and end screens only: to stamp one canvas on another made each frame of a
+// match about 45 ms longer, where there is no graphics card.
 
 import { RULES, TICK, WIDTH as W, HEIGHT as H } from '../../rules/index.js';
 import { COLOUR as SIDES, INK, FONT, LEVEL_COLOUR } from '../colours.js';
@@ -104,9 +105,13 @@ export function sendAt(drag, target, rows, planets, w, h) {
     }
   }
   for (const s of spots) { s[0] = clamp(s[0], 5, W - 5 - w); s[1] = clamp(s[1], 5, H - 5 - h); }
+  // Places along the lines, better left in view.
+  const end = target ?? drag, line = [];
+  for (const id of drag.sources) for (let i = 1; i < 16; i++) line.push([planets[id].x + ((end.x - planets[id].x) * i) / 16, planets[id].y + ((end.y - planets[id].y) * i) / 16]);
   const cost = (s) => (reaches(s, fx, fy, FINGER) ? 1e5 : 0)
     + [...CORNERS, ...rows].reduce((sum, [bx, by, bw, bh]) => sum + 20 * meet(s, [bx - 6, by - 6, bw + 12, bh + 12]), 0)
-    + planets.reduce((sum, p) => sum + (reaches(s, p.x, p.y, p.radius + CLEAR) ? 900 : 0), 0);
+    + planets.reduce((sum, p) => sum + (reaches(s, p.x, p.y, p.radius + CLEAR) ? 900 : 0), 0)
+    + line.reduce((sum, [px, py]) => sum + (reaches(s, px, py, 16) ? 60 : 0), 0);
   let best = spots[0], least = Infinity;
   spots.forEach((s, i) => { const c = cost(s) + i * 40; if (c < least) [best, least] = [s, c]; });
   return best;
@@ -249,11 +254,11 @@ function owner(ctx, p, since, k) {
   } else {
     ctx.beginPath();
     ctx.arc(x, y, r + 3 * k, 0, TAU);
-    edged(ctx, colour, (3.6 + 4 * fresh) * k, 3 * k);
+    edged(ctx, colour, (4.2 + 4 * fresh) * k, 3 * k);
     if (p.owner === 'blue') {
       ctx.strokeStyle = colour;
       ctx.lineWidth = (2.6 + 2 * fresh) * k;
-      for (const [end, alpha] of [[1, 0.35 + 0.65 * fresh], [part, 1]]) {
+      for (const [end, alpha] of [[1, 0.5 + 0.5 * fresh], [part, 1]]) {
         if (!end) continue;
         ctx.globalAlpha = alpha;
         ctx.beginPath();
@@ -281,20 +286,21 @@ function owner(ctx, p, since, k) {
 
 // The top corners go dark, so that fire behind their words does not hide them.
 // The words come last of all; this is under the counts near them.
+// One gradient, kept: a small canvas would cost more here, each frame (see
+// sprite()).
+let shade = null;
 function shades(ctx, [x, y, w]) {
-  const shade = sprite(ctx, 'corner', 100, 30, (g) => {
-    g.scale(100, 30);
-    const s = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    for (const [far, dark] of [[0, 0.88], [0.65, 0.7], [1, 0]]) s.addColorStop(far, `rgba(3,5,12,${dark})`);
-    g.fillStyle = s;
-    g.fillRect(0, 0, 1, 1);
-  });
+  if (!shade) {
+    shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [far, dark] of [[0, 0.88], [0.65, 0.7], [1, 0]]) shade.addColorStop(far, `rgba(3,5,12,${dark})`);
+  }
   const z = w / W;
+  ctx.fillStyle = shade;
   for (const dir of [1, -1]) {
     ctx.save();
     ctx.translate(dir > 0 ? x : x + w, y);
-    ctx.scale(dir * z, z);
-    ctx.drawImage(shade, 0, 0, 660, 135);
+    ctx.scale(dir * z * 660, z * 135);
+    ctx.fillRect(0, 0, 1, 1);
     ctx.restore();
   }
 }
@@ -493,6 +499,7 @@ function beam(ctx, long, edge, move) {
     ctx.lineWidth = 22;
     ctx.stroke();
     tip();
+    ctx.lineJoin = 'round';
     ctx.lineWidth = 11;
     ctx.stroke();
     return;
@@ -833,8 +840,8 @@ function end(ctx, { state, t, reduced }, ui) {
   ctx.fillStyle = { blue: 'rgba(6,30,66,0.28)', red: 'rgba(26,2,4,0.62)', neutral: 'rgba(8,10,16,0.45)' }[tone];
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = lost ? '#ff6a3c' : '#a8dcff';
-  if (tone !== 'neutral') for (let i = 0; i < 46; i++) {
-    const long = 260 + 340 * hash(i, 1), f = ((reduced ? 0 : t) / long + hash(i, 2)) % 1, size = 1.5 + 3 * hash(i, 3);
+  if (tone !== 'neutral' && !reduced) for (let i = 0; i < 46; i++) {
+    const long = 260 + 340 * hash(i, 1), f = (t / long + hash(i, 2)) % 1, size = 1.5 + 3 * hash(i, 3);
     ctx.globalAlpha = 0.8 * Math.sin(f * Math.PI);
     ctx.fillRect(W * hash(i, 4) + 26 * Math.sin(f * 5 + i), H * (lost ? f : 1 - f), size, lost ? size : size * 5);
   }
