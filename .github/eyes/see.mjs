@@ -7,6 +7,8 @@
 //   battle-strip.png    12 moments, each with its time, on one sheet
 //   battle-phone.png    3 of them at the size of a phone held sideways
 //   battle/01.png ...   each moment at 1280x720
+//   ...jpg              beside each .png, the same picture at about a tenth
+//                       the size: the one to open
 //   battle.mp4          with --clip: every frame, for people (needs ffmpeg)
 //   report.json         how long frames took, and what they asked of the GPU
 //
@@ -217,7 +219,7 @@ async function browser({ reduced = false } = {}) {
       await cmd('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
       if (errors.length) throw new Error(errors[0]);
     };
-    const shot = async (clip) => (await cmd('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip && { clip: { ...clip, scale: 1 } }) })).data;
+    const shot = async (clip, format = 'png') => (await cmd('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 85 } : { optimizeForSpeed: true }), ...(clip && { clip: { ...clip, scale: 1 } }) })).data;
     const goto = (to) => cmd('Page.navigate', { url: to });
     const close = () => send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     if (url) {
@@ -315,7 +317,7 @@ const SHEET = (cells, columns, width, height) => `(async () => {
     g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(x, y + h - 22, g.measureText(label).width + 12, 22);
     g.fillStyle = '#fff'; g.fillText(label, x + 6, y + h - 6);
   }));
-  return c.toDataURL('image/png').split(',')[1];
+  return ['image/png', 'image/jpeg'].map((type) => c.toDataURL(type, 0.85).split(',')[1]);
 })()`;
 
 // Opens a scene on the part of the map it looks at. Returns the page, and
@@ -333,6 +335,8 @@ async function open(chrome, url, [x, y, w], width, before) {
 
 const seconds = (ticks) => `${(ticks / 60).toFixed(2)} s`;
 const save = (path, png) => writeFileSync(path, Buffer.from(png, 'base64'));
+// A sheet twice: as a PNG, and as a JPEG about a tenth the size.
+const saveSheet = (path, [png, jpeg]) => { save(`${path}.png`, png); save(`${path}.jpg`, jpeg); };
 
 async function see(chrome, origin, o, scene) {
   const { name, seed, ticks, every, frames, look, sizes } = scene;
@@ -348,11 +352,13 @@ async function see(chrome, origin, o, scene) {
       for (let i = 0; i < frames; i++) {
         await page.run(`Promise.resolve(window.fleets.advance(${i ? every : ticks})).then(() => true)`);
         const png = await page.shot(cut);
-        save(join(o.out, name, `${String(i + 1).padStart(2, '0')}.png`), png);
+        const moment = join(o.out, name, String(i + 1).padStart(2, '0'));
+        save(`${moment}.png`, png);
+        save(`${moment}.jpg`, await page.shot(cut, 'jpeg'));
         cells.push({ png, label: `${i + 1}   ${seconds(ticks + i * every)}` });
       }
       const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-      try { save(join(o.out, `${name}-strip.png`), await sheet.run(SHEET(cells, 3, 512, 288))); } finally { await sheet.close(); }
+      try { saveSheet(join(o.out, `${name}-strip`), await sheet.run(SHEET(cells, 3, 512, 288))); } finally { await sheet.close(); }
     } finally { await page.close(); }
   })());
 
@@ -388,7 +394,7 @@ async function see(chrome, origin, o, scene) {
       { png: hand[i], label: 'as small as in the hand', real: true },
     ]);
     const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-    try { save(join(o.out, `${name}-phone.png`), await sheet.run(SHEET(cells, 3, 640, 360))); } finally { await sheet.close(); }
+    try { saveSheet(join(o.out, `${name}-phone`), await sheet.run(SHEET(cells, 3, 640, 360))); } finally { await sheet.close(); }
   })());
 
   // Three moments as a phone shows them, the whole screen.
@@ -404,7 +410,7 @@ async function see(chrome, origin, o, scene) {
         cells.push({ png: await page.shot(), label: seconds(at) });
       }
       const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-      try { save(join(o.out, `${name}-phone.png`), await sheet.run(SHEET(cells, 1, PHONE.width, PHONE.height))); } finally { await sheet.close(); }
+      try { saveSheet(join(o.out, `${name}-phone`), await sheet.run(SHEET(cells, 1, PHONE.width, PHONE.height))); } finally { await sheet.close(); }
     } finally { await page.close(); }
   })());
   await settle(jobs);
@@ -485,9 +491,9 @@ async function touch(chrome, origin, o) {
     await page.touch('touchEnd');
     for (const ms of [200, 1000, 2000]) { await wait(ms); await take('let go'); }
     const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-    try { save(join(o.out, 'touch.png'), await sheet.run(SHEET(cells, 2, PHONE.width, PHONE.height))); } finally { await sheet.close(); }
+    try { saveSheet(join(o.out, 'touch'), await sheet.run(SHEET(cells, 2, PHONE.width, PHONE.height))); } finally { await sheet.close(); }
   } finally { await page.close(); }
-  console.log(`  ${resolve(o.out, 'touch.png')}`);
+  console.log(`  ${resolve(o.out, 'touch.jpg')}`);
 }
 
 // The page is measured by code it could replace, so only numbers and the two
@@ -561,8 +567,8 @@ async function main() {
     const r = report[name];
     if (r?.error) continue;
     console.log(`\n${name}`);
-    for (const kind of ['strip.png', 'phone.png']) if (existsSync(join(o.out, `${name}-${kind}`))) console.log(`  ${resolve(o.out, `${name}-${kind}`)}`);
-    console.log(`  ${resolve(o.out, name)}/01.png ...  one moment each, 1280x720`);
+    for (const kind of ['strip.jpg', 'phone.jpg']) if (existsSync(join(o.out, `${name}-${kind}`))) console.log(`  ${resolve(o.out, `${name}-${kind}`)}`);
+    console.log(`  ${resolve(o.out, name)}/01.jpg ...  one moment each, 1280x720`);
     if (o.clip) console.log(`  ${resolve(o.out, `${name}.mp4`)}`);
     if (r) console.log(`  ${r.drawn_with.join(' and ')}: a frame ${r.frame_ms} ms (slowest ${r.slow_frame_ms}), of which script ${r.script_ms}; ${r.draw_calls} draw calls, ${r.vertices} vertices, ${r.uploaded_kb} KB sent. No graphics card: compare, do not judge.`);
   }
