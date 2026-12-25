@@ -107,7 +107,7 @@ export function stage(th, state, out) {
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
       const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
       const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
-      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, 1.5);
+      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0] * 0.86 + 0.14, c[1] * 0.86 + 0.14, c[2] * 0.86 + 0.14, 1.5);
       fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.38);
     }
     // A badly hurt ship leaks fire.
@@ -220,7 +220,7 @@ function taken(f, a, c, { fx, fire, lights }, waves) {
   const k = Math.exp(-a / 26), w = c.map((v) => v * 0.8 + 0.2);
   lights.add(x, y, r * 9, 0, w[0] * 5 * k, w[1] * 5 * k, w[2] * 5 * k, 0);
   if (a < 34) fx.add(x, y, r * 5.5, r * 3.2, 0, GLARE, 0, 0, ...w, 3.2 * (1 - a / 34) ** 2);
-  for (const [lag, size, power, life, flat] of [[0, 8.5, 4.5, 100, 0.34], [7, 6, 2.6, 95, 0.34], [0, 3.6, 1.6, 46, 1], [26, 4.4, 1.8, 90, 0.34]]) {
+  for (const [lag, size, power, life, flat] of [[0, 8.5, 6, 100, 0.34], [5, 5.6, 2.6, 60, 0.34], [0, 3.4, 1.7, 34, 1]]) {
     const b = a - lag;
     if (b >= 0 && b < life) { const s = r * (1 + size * ease(b / life)); fx.add(x, y, s, s * flat, 0.12, RING, b / life, f.n % 7 / 7 + lag, ...w, power * (1 - b / life) ** 1.5); }
   }
