@@ -60,3 +60,17 @@ test('many deaths in one place each burn less bright than one alone', () => {
   assert.ok(two.calm < 1);
   assert.equal(alone.calm, 1);
 });
+
+test("red's ships on one circle lie bow over stern, and keep that order", () => {
+  const run = played(5), { state, memory } = run, home = state.planets.findIndex((p) => p.owner === 'red'), p = state.planets[home];
+  const reds = state.ships.filter((s) => s.side === 'red' && s.planet === home), kept = reds.map((s) => memory.ships[s.id].tile);
+  assert.ok(reds.length > 2);
+  const angle = (s) => Math.atan2(memory.ships[s.id].y - p.y, memory.ships[s.id].x - p.x);
+  // From each to the next above it, once round: they turn the other way, so the one above comes behind.
+  const order = [...reds].sort((a, b) => memory.ships[a.id].tile - memory.ships[b.id].tile);
+  let round = 0;
+  order.forEach((s, i) => { if (i) round += (angle(s) - angle(order[i - 1]) + Math.PI * 4) % (Math.PI * 2); });
+  assert.ok(round < Math.PI * 2, `${round} is more than once round`);
+  for (let i = 0; i < 300; i++) run.go();
+  reds.forEach((s, i) => { if (memory.ships[s.id]) assert.equal(memory.ships[s.id].tile, kept[i]); });
+});

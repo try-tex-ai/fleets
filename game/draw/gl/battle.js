@@ -68,7 +68,7 @@ vec2 breaker(vec3 p){
   float w=mix(1.55,.55,smoothstep(-1.,3.9,j.x));
   d=un(d,vec2(box(j,vec3(3.8,w,w*.9),.3),1.));                                    // the jaws
   d=un(d,vec2(box(j-vec3(-.6,0.,1.2),vec3(1.7,.5,.5),.15),3.));
-  d=un(d,vec2(length(q-vec3(4.5,0.,.4))-1.95,5.));                                // the furnace
+  d=un(d,vec2(box(q-vec3(4.3,0.,.2),vec3(1.5,2.,1.2),.3),7.));                    // the furnace, behind bars
   d=un(d,vec2(box(q-vec3(-1.6,0.,2.),vec3(2.5,1.5,.8),.4),2.));                   // the deckhouse
   d=un(d,vec2(box(q-vec3(.6,.55,2.75),vec3(.35,.32,.3),.1),6.));                  // its eyes
   d=un(d,vec2(box(q-vec3(-3.5,2.4,1.5),vec3(1.3,.55,.8),.2),3.));                 // vents
@@ -118,7 +118,8 @@ void main(){
   else if(m<3.5){ shade=.2+.1*step(.5,fract(p.x*1.6)); }
   else if(m<4.5){ shade=.12; glow=.22; }
   else if(m<5.5){ shade=.3; glow=1.; }
-  else { shade=.5; glow=.8; }
+  else if(m<6.5){ shade=.5; glow=.8; }
+  else { shade=.16; glow=.8*smoothstep(.12,.3,abs(fract(p.y*.62)-.5))*smoothstep(2.9,4.6,p.x); }
   n.yz=n.yz*r;
   o0=vec4(n.xy*.5+.5,ao,1.);
   o1=vec4(shade,paint,glow,1.);
@@ -142,7 +143,7 @@ void main(){ vec2 k=corner(), piv=b.w>-.5?c.xy:vec2(0.); h=k*vec2(${HULL_BOX[0]}
   float s=sin(a.z),co=cos(a.z); vec2 g=(h-piv)*(b.x<.5?vec2(${FIT[0].map((n) => n.toFixed(4))}):vec2(${FIT[1].map((n) => n.toFixed(4))})); vec2 p=a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y); sn=vec2(s,co); B=b;D=c;E=d; at=a.xy; mp=p;
   vec3 up=L(a.xy-vec2(0,11)),dn=L(a.xy+vec2(0,11)),le=L(a.xy-vec2(11,0)),ri=L(a.xy+vec2(11,0)); lit=(up+dn+le+ri)*.25;
   vec3 w=vec3(.4,.4,.2); ld=vec2(dot(ri-le,w),dot(dn-up,w))/(dot(lit,w)+.05);
-  float f=clamp(a.w/.22+${(ROLLS - 1) / 2}.,0.,${ROLLS - 1}.); float f0=min(floor(f),${ROLLS - 2}.); rolls=vec4(f0,f0+1.,f-f0,0.);
+  float f=clamp(a.w/.22+${(ROLLS - 1) / 2}.,0.,${ROLLS - 1}.); float f0=min(floor(f),${ROLLS - 2}.); rolls=vec4(f0,f0+1.,f-f0,2.6*sin((f-3.)*.22));
   gl_Position=place(p); }`;
 const SHIP_FS = `in vec2 h,mp; flat in vec4 B,D,E; flat in vec3 lit; flat in vec2 ld,sn,at; flat in vec4 rolls; out vec4 o; uniform sampler2D face,made,tile; uniform float t; ${SUNP}
 vec2 cell(float roll){ vec2 f=clamp(h/vec2(${HULL_BOX[0]}.,${HULL_BOX[1]})*.5+.5,.004,.996); return vec2((B.x+f.x)*.5,(roll+f.y)/${ROLLS}.); }
@@ -161,11 +162,13 @@ void main(){
   float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
   vec3 plate,trim,fire;
   if(B.y<.5){ plate=vec3(.40,.60,.84); trim=vec3(.01,.20,.92); fire=vec3(.25,.75,1.); }
-  else if(B.y<1.5){ plate=vec3(.88,.135,.055); trim=vec3(.075,.060,.075); fire=vec3(1.,.22,.05); }
+  else if(B.y<1.5){ plate=vec3(1.,.105,.055); trim=vec3(.17,.022,.028); fire=vec3(1.,.22,.05); }
   else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
   // No two are quite alike: worn or new, and some with a broad band of paint.
-  float own=fract(E.z*.618), own2=fract(E.z*.367); if(B.w<-.5){ paint=max(paint,step(.55,own2)*step(abs(h.x-mix(-3.,4.,own)),.9)*.85); plate*=mix(.80,1.12,own); }
-  vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
+  float own=fract(E.z*.618), own2=fract(E.z*.367); if(B.w<-.5){ paint=max(paint,step(.55,own2)*step(abs(h.x-mix(-3.,4.,own)),.9)*.85); plate*=B.y>.5&&B.y<1.5?mix(.62,1.15,own):mix(.80,1.12,own); }
+  // Each of red's hulls carries one pale deckhouse: in a pile, count those.
+  float pale=0.; if(B.x>.5&&B.y<1.5&&B.w<-.5){ vec2 dk=smoothstep(vec2(.3),vec2(-.3),abs(h-vec2(-1.6,-rolls.w))-vec2(2.5,1.4)); pale=dk.x*dk.y; plate=mix(plate,vec3(.92,.62,.40),pale); paint*=1.-pale; }
+  vec3 alb=mix(plate,trim,paint)*shade; if(B.w>-.5) alb=mix(vec3(dot(alb,vec3(.3,.5,.2))),vec3(.10,.095,.10)*shade,.75); /* a wreck is burnt: no side's colour is left */ float metal=paint*.5+.3;
   vec3 ls=normalize(vec3(normalize(SUN-at),.40)); float nl=max(dot(n,ls)*1.08-.08,0.); ao*=ao;
   vec3 sunc=vec3(3.5,2.55,1.65), sky=B.y<.5?vec3(.05,.11,.24):vec3(.17,.10,.13); if(B.y>1.5) sunc=vec3(2.3,2.2,2.1);
   vec3 half1=normalize(ls+vec3(0,0,1)); float sp=pow(max(dot(n,half1),0.),30.);
@@ -176,8 +179,10 @@ void main(){
   if(B.z>0.) { float sc=smoothstep(.70-.20*B.z,.78,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(1.9,.42,.05)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
   col+=vec3(5.,1.5,.25)*(edge*edge*D.z*1.4+D.z*D.z*.08)*step(-.5,B.w);
   float k=seen; if(B.w>-.5) k=D.w;
-  else { col*=mix(.5,1.15,E.x); col+=vec3(1.,.62,.28)*(.3+1.6*alb)*exp(-dot(h,h)*.045)*E.y*1.3; } // a hit glows where it struck
-  float shadow=min(halo*2.3,1.)*.86*(1.-cov); // a dark edge, to part it from the next
+  else { col*=B.x<.5?mix(.5,1.15,E.x):mix(.55,1.2,E.x);
+    // Red's block is broad and its fleets stack nose to tail: the whole hull has a light side and a dark one.
+    if(B.x>.5){ vec2 s2=normalize(SUN-at), w2=vec2(sn.y*h.x*.55-sn.x*h.y,sn.x*h.x*.55+sn.y*h.y); col*=mix(.46,1.5,smoothstep(-5.,5.,dot(w2,s2))); col=mix(col,max(col,shade*vec3(.95,.56,.32)),pale); } col+=vec3(1.,.62,.28)*(.3+1.6*alb)*exp(-dot(h,h)*.045)*E.y*1.3; } // a hit glows where it struck
+  float shadow=(B.x<.5?min(halo*2.3,1.)*.86:min(halo*8.,1.)*.94)*(1.-cov); // a dark edge, to part it from the next
   o=vec4(col*cov*k,max(cov,shadow)*k); }`;
 
 // Fire, smoke, sparks, rings and beams.  a: x y half sizes, b: turn, kind, age, seed, c: colour, strength
@@ -207,6 +212,10 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     vec2 wp=at+q*sz; float web=texture(tile,wp/150.).b*texture(tile,wp/47.+.3).r*3.2; tear*=mix(1.,web*web,min(1.,sz.x/110.));
     o=vec4(K.rgb*w*g*tear*step(r,1.),0.); }
   else if(k<5.5){ float e=max(0.,1.-abs(q.y)); float en=smoothstep(1.,.86,abs(q.x)); o=vec4((K.rgb*pow(e,3.)+vec3(1.)*pow(e,14.)*1.4)*K.a*en,0.); } // a beam
+  else if(k>6.5){ // a flame torn back from a hole in the hull: +x is where it streams, a runs from 0 to 1 and round again
+    float x=q.x*.5+.5; vec2 s=vec2(fract(B.w*7.13),fract(B.w*3.71)); float n=texture(tile,vec2(x*.30-a,q.y*.13)+s).b, n2=texture(tile,vec2(x*.55-a*2.,q.y*.3)+s.yx).a;
+    float y=q.y+(n-.5)*1.9*x, w=mix(.20,.62,smoothstep(0.,.45,x))*(1.-x*x*.75); float body=(1.-smoothstep(w*.25,w,abs(y)))*smoothstep(0.,.07,x);
+    float heat=clamp(body*(1.25-x*1.15)*(.45+1.1*n2)-smoothstep(.35,.75,n)*x*.8,0.,1.); o=vec4(burn(heat)*K.a,smoothstep(0.,.4,heat)*.55); }
   else { // a glare: a hard core with long thin arms
     float f=max(0.,1.-r); vec2 g=abs(q); float arms=exp(-g.y*46.)*pow(max(0.,1.-g.x),2.5)+exp(-g.x*60.)*pow(max(0.,1.-g.y*1.9),3.)*.6;
     o=vec4(K.rgb*K.a*(pow(f,5.)*.9+arms*1.5)+vec3(1.)*K.a*pow(f,22.)*3.,0.); }
@@ -222,8 +231,8 @@ const wrap = (a) => a - TAU * Math.round(a / TAU);
 // engine burns, and form: which hull it has. fx: what is still burning.
 // planet, dest: where it is and where it flies, as drawn. free: 0 circling, 1
 // in flight. surge: the push of a launch. from: the planet it left, which hides
-// it until it is clear. hit: the tick it was last hit; fire: how much is shot at it. fly: how fast it flew.
-const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side], planet: s.planet, dest: s.dest, free: s.planet === null ? 1 : 0, surge: 0, from: null, hit: -99, fire: 0, fly: 1 });
+// it until it is clear. tile: how high a red one lies on its circle, 0 to 1. hit: the tick it was last hit; fire: how much is shot at it. fly: how fast it flew.
+const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side], planet: s.planet, dest: s.dest, free: s.planet === null ? 1 : 0, surge: 0, from: null, hit: -99, fire: 0, fly: 1, tile: null });
 export const remember = (state) => ({ ships: Object.fromEntries(state.ships.map((s) => [s.id, fresh(s)])), fx: [], tick: state.tick, pace: 1 });
 
 // The rules stand still once a match is over, and behind the start screen. The
@@ -263,11 +272,17 @@ export function follow(memory, state, events, t) {
   const now = {};
   for (const s of state.ships) {
     const o = ships[s.id] ?? fresh(s);
-    const { x, y } = o;
+    const { x, y, planet: was } = o;
     let heading = s.heading;
     if (still) heading = coast(o, s, state.planets, memory.pace);
     else { o.x = s.x; o.y = s.y; o.planet = s.planet; o.dest = s.dest; if (s.planet === null) o.fly = Math.hypot(s.x - x, s.y - y); }
     if (o.planet !== null) o.from = null;
+    // Red's ships on one circle lie like tiles, each bow over the stern ahead.
+    // All go round alike, so its place among them is found once, when it comes.
+    if (s.side === 'red' && o.planet !== null && (o.tile === null || o.planet !== was)) {
+      const p = state.planets[o.planet], turns = (Math.atan2(o.y - p.y, o.x - p.x) - RULES.orbitSpeed.red * TICK * t) / TAU;
+      o.tile = turns - Math.floor(turns);
+    }
     o.free += ((o.planet === null ? 1 : 0) - o.free) * 0.07;
     o.surge *= 0.96;
     o.fire *= 0.88;
@@ -296,7 +311,7 @@ export function follow(memory, state, events, t) {
 
 // --- drawing ---
 
-const GLOW = 0, SPARK = 1, BALL = 2, SMOKE = 3, RING = 4, BEAM = 5, GLARE = 6;
+const GLOW = 0, SPARK = 1, BALL = 2, SMOKE = 3, RING = 4, BEAM = 5, GLARE = 6, FLAME = 7;
 
 // How much of a place is seen past the planet a ship comes out from behind.
 const past = (p, x, y) => { if (!p) return 1; const k = clamp((Math.hypot(x - p.x, y - p.y) - p.radius + 1.5) / 4); return k * k * (3 - 2 * k); };
@@ -334,7 +349,12 @@ function ship(s, o, t, planets, { ships, trails, smoke, fire, fx, under, lights,
     const px = sx - o.vx * a * 27 - co * 3, py = sy - o.vy * a * 27 - si * 3, k = past(p, px, py);
     if (k < 0.01) continue;
     smoke.add(px, py, 3 + a * 6, 3 + a * 6, s.id, SMOKE, a, hash(s.id, i), 1, 1, 1, (1 - a) * hurt * 0.9 * k);
-    if (a < 0.4 && k > 0.99) fire.add(px, py, 3.2, 3.2, s.id + i, BALL, a * 2, hash(s.id, i + 7), ...c, hurt);
+  }
+  // Fire streams back from the hole, longer the faster it flies.
+  if (hurt > 0.45) {
+    const at = 1 - 5 * hash(s.id, 8), off = (hash(s.id, 9) < 0.5 ? -1 : 1) * (1.2 + 1.6 * hash(s.id, 10)), long = 5 + 3.5 * o.free + 1.5 * hurt;
+    const x = sx + co * (at - long) - si * off, y = sy + si * (at - long) + co * off;
+    if (past(p, x, y) > 0.99) fire.add(x, y, long, 3, o.h + Math.PI, FLAME, (t % 64) / 64, hash(s.id, 7), ...c, 0.7 + 0.5 * hurt);
   }
 }
 
@@ -455,10 +475,14 @@ function died(f, a, c, t, planets, { fx, fire, smoke, ships, trails, lights, wav
   if (u >= 0 && u < 18) waves.push([x, y, 6 + u * 2.4, 2.4 * calm * (1 - u / 18)]);
 }
 
+// The most hulls and pieces drawn at once: a match holds a few hundred ships.
+// A blue ship's two engines take four places in `under`.
+const SHIPS = 1200;
+
 export function create(kit) {
   const { program, target, into, full, quads, blend } = kit;
   const P = { hull: program(FULL_VS, HULL_FS), trail: program(TRAIL_VS, TRAIL_FS), ship: program(SHIP_VS, SHIP_FS), fx: program(FX_VS, FX_FS) };
-  const lists = { trails: quads(3, 9000), ships: quads(4, 1200), under: quads(3, 1800), smoke: quads(3, 700), fire: quads(3, 700), fx: quads(3, 5000) };
+  const lists = { trails: quads(3, 9000), ships: quads(4, SHIPS), under: quads(3, SHIPS * 4), smoke: quads(3, 700), fire: quads(3, 700), fx: quads(3, 5000) };
   // The hulls' two pictures, made once.
   const hulls = target(HULL_CELL[0] * 2, HULL_CELL[1] * ROLLS, { hdr: false, count: 2, mips: true });
   let photographed = false;
@@ -470,7 +494,8 @@ export function create(kit) {
       if (!photographed) { blend('off'); into(hulls); P.hull.use({}); full(); hulls.mip(); photographed = true; }
       for (const k in lists) lists[k].clear();
       const at = memory.ships, { planets } = state;
-      const order = state.ships.filter((s) => at[s.id]).sort((p, q) => high(p.id) - high(q.id));
+      const lies = (s) => at[s.id].tile ?? high(s.id);
+      const order = state.ships.filter((s) => at[s.id]).sort((p, q) => lies(p) - lies(q));
       for (const s of order) ship(s, at[s.id], t, planets, out);
       for (const f of memory.fx) {
         const a = t - f.t, c = FIRE[f.side];
