@@ -103,8 +103,10 @@ void main(){
 
 // The sky each frame: what was drawn once, a slow haze, and the battle's light
 // in it. far: the part of the map it shows, from: the part the picture holds.
-const BACK_FS = `in vec2 uv; out vec4 o; uniform sampler2D sky,light,tile; uniform vec4 far,from; uniform float t,bolts; ${NOISE}${PACK}
-void main(){ vec2 p=far.xy+vec2(uv.x,1.-uv.y)*far.zw, at0=(p-from.xy)/from.zw;
+// veil: x, y, radius (0: the whole screen) and strength of a place to cover.
+const BACK_FS = `in vec2 uv; out vec4 o; uniform sampler2D sky,light,tile; uniform vec4 far,from,veil; uniform float t,bolts; ${NOISE}${PACK}
+void main(){ float cover=1.; if(veil.z>0.){ cover=veil.w*smoothstep(1.,.76,length((uv-veil.xy)*vec2(1.7778,1.))/veil.z); if(cover<=0.) discard; }
+  vec2 p=far.xy+vec2(uv.x,1.-uv.y)*far.zw, at0=(p-from.xy)/from.zw;
   vec4 s=texture(sky,vec2(at0.x,1.-at0.y)); s.rgb=unpack(s.rgb); vec3 l=texture(light,uv).rgb;
   float a=texture(tile,p/430.+vec2(t*.00006,-t*.00003)).b, b=texture(tile,p/170.+vec2(-t*.00011,t*.00005)).r;
   float haze=smoothstep(.35,.8,a)*(.4+b);
@@ -112,7 +114,7 @@ void main(){ vec2 p=far.xy+vec2(uv.x,1.-uv.y)*far.zw, at0=(p-from.xy)/from.zw;
   vec3 bolt=vec3(0.); if(p.y>500.) for(int i=0;i<3;i++){ float u=t/97.+float(i)*.37+9., n=floor(u), f=fract(u); vec2 at=vec2(h21(vec2(n,float(i)))*1280.,585.+130.*h21(vec2(n,float(i)+4.)));
     vec2 d=(p-at)/vec2(95.,34.); bolt+=vec3(.40,.60,1.)*exp(-dot(d,d))*exp(-f*9.)*(.5+.5*sin(f*95.))*step(.35,h21(vec2(n,float(i)+8.))); }
   l+=bolt*22.*bolts*s.a*smoothstep(520.,600.,p.y);
-  o=vec4(s.rgb*(.82+.36*haze)+l*(.010+s.a*.20+haze*.10),1.); }`;
+  o=vec4(s.rgb*(.82+.36*haze)+l*(.010+s.a*.20+haze*.10),1.)*cover; }`;
 
 // --- the planets ---
 
@@ -229,7 +231,7 @@ void main(){
     float nl=dot(n,ls), rough=dot(normalize(m-(sl.x*east+sl.y*north)*1.15),l), cln=nl+(cloud-shade)*.55;
     float day=smoothstep(-.10,.95,rough+.06)*smoothstep(-.22,.10,nl)*1.25, night=smoothstep(.24,-.20,nl);
     vec3 sunc=vec3(1.62,1.24,.90)*mix(vec3(.95,.52,.30),vec3(1.),smoothstep(-.05,.40,nl)); // the light is red where the sun is low
-    alb=mix(alb,dot(alb,vec3(.35,.5,.15))*side*2.1,(kind>.5&&kind<1.5?.34:.20)*held);
+    alb=mix(alb,dot(alb,vec3(.35,.5,.15))*side*2.1,(kind>.5&&kind<1.5?.34:kind>1.5&&kind<2.5?.55:.20)*held);
     col=alb*(sunc*day*(1.-shade*.62)+vec3(.022,.030,.048)+side*(.055+.16*fresh));
     vec3 hv=normalize(ls+vec3(0.,0.,1.)); col+=sunc*H.a*(pow(max(0.,dot(n,hv)),60.)*1.5+pow(max(0.,dot(n,hv)),9.)*.10)*step(0.,nl)*(1.-cloud);
     // Its own lights: towns in the dark, or the fire under the crust.
@@ -241,8 +243,8 @@ void main(){
     ll/=1.+ll*.45; col+=alb*ll*(.08+.92*r*r*r)*.55;
     // Siege: the ground burns where shots land, and near the end it cracks.
     float hot=texture(tile,vec2(g.x*4.+t*.0004,v*2.)).r*.6+texture(tile,vec2(g.x*9.,v*4.+t*.0007)).b*.5, vein=smoothstep(.50,.92,texture(tile,vec2(g.x*3.,v*1.5)+fine.rg*.05).a);
-    col+=vec3(2.6,.75,.14)*smoothstep(.72-.16*siege,.90,hot)*siege*.8;
-    col+=vec3(1.9,.85,.30)*vein*D.w*D.w*(a<900.?exp(-a/14.):1.)*(.8+.2*calm+.2*(1.-calm)*sin(t*.55))*1.3;
+    col+=vec3(1.8,.36,.05)*smoothstep(.72-.16*siege,.90,hot)*siege*.8;
+    col+=vec3(1.4,.36,.07)*vein*D.w*D.w*(a<900.?exp(-a/14.):1.)*(.8+.2*calm+.2*(1.-calm)*sin(t*.55))*1.3;
     // The fall: light of the new owner breaks out of the cracks.
     col+=mix(mine,vec3(1.),.22)*(vein*2.6+.10)*pulse+mine*wave*(calm>.5?.8:1.5);
     // Ring's shadow on a world that has one.
@@ -253,7 +255,7 @@ void main(){
     al=smoothstep(1.+px*.8,1.-px*.8,r); col*=al;
   }
   float out1=max(r-1.,0.), facing=.45+.55*dot(dir,sun2);
-  vec3 halo=side*(exp(-out1*9.)*(.26+.46*facing)*(.5+.5*held)*(B.x>.5&&B.x<1.5?.75:1.)*(1.+1.3*fresh+1.5*pulse)+exp(-out1*2.4)*(.07+.10*fresh)*smoothstep(2.6,1.5,r));
+  vec3 halo=side*(exp(-out1*9.)*(.26+.46*facing)*(.5+.5*held)*(B.x>.5&&B.x<1.5?.75:1.)*(1.+1.3*fresh+1.5*pulse)*(1.-.75*siege)+exp(-out1*2.4)*(.07+.10*fresh)*smoothstep(2.6,1.5,r));
   // Rings of ice and dust round the prize; the half behind it is hidden.
   if(kind>1.5&&kind<2.5){
     vec2 k=T*q; float sp=sin(pitch), y=k.y/sp, rr=length(vec2(k.x,y)), w=px/sp*.5;
@@ -315,10 +317,11 @@ const SWEEP = 260; // ticks the fall of a planet goes on for
 
 // taken[planet]: {t, from}. siege[planet]: 0 to 1, how it burns. falls: the
 // planets that fell lately. born: the tick the match began. from: where the
-// camera was then. ended: {t, x, y}, the last blow and where it fell, or null.
-// touches: how often the screen had been touched when the match was last on.
+// camera was then. ended: the last blow, or null: {t, x, y, planet}, with t when
+// the camera set out, x and y where it fell, planet its number (or null).
+// touches: how often the screen had been touched when the last blow fell.
 export const remember = (state, t = 0) => ({
-  taken: {}, siege: {}, falls: [], born: t, from: t > 0 && shown && t - shown.t < 15 ? shown : null, ended: null, touches: 0,
+  taken: {}, siege: {}, falls: [], born: t, from: t > 0 && shown && t - shown.t < 15 ? shown : null, ended: null, touches: 0, told: false,
 });
 
 export function follow(memory, state, events, t) {
@@ -326,12 +329,12 @@ export function follow(memory, state, events, t) {
     if (e.type !== 'captured') continue;
     const p = state.planets[e.planet];
     memory.taken[e.planet] = { t, from: WHO[e.from] };
-    memory.falls.push({ t, x: p.x, y: p.y, r: p.radius, side: WHO[e.to], n: e.planet * 7 + t });
+    memory.falls.push({ t, x: p.x, y: p.y, r: p.radius, side: WHO[e.to], n: e.planet * 7 + t, planet: e.planet });
   }
   memory.falls = memory.falls.filter((f) => t - f.t < SWEEP);
   if (state.over && !memory.ended) {
     const f = memory.falls.filter((f) => t - f.t < 60).at(-1);
-    memory.ended = f ? { t, x: f.x, y: f.y } : { t, x: 640, y: 330 };
+    memory.ended = f ? { t, blow: t, x: f.x, y: f.y, planet: f.planet } : { t, blow: t, x: 640, y: 330, planet: null };
   }
   // Sieges: a planet wears down under ships that have it to themselves.
   const here = state.planets.map(() => 0), foes = state.planets.map(() => 0);
@@ -348,18 +351,26 @@ export function follow(memory, state, events, t) {
 
 // --- the camera ---
 //
-// While a match is on it shows the whole map: a player needs all of it. It
-// goes in at the start, towards the sunrise, slowly, from the whole map; and
-// when the match is over, to the planet that fell, and then back to the
-// sunrise behind the words. A match begun with a key glides out to the map.
+// While a match is on it shows the whole map: a player needs all of it.
+// At the start it goes in a little, as far as both homes stay in view, for the
+// words speak of them; the sky behind goes in much further, to the sunrise.
+// When the match is over it goes to the planet that fell, and then draws back
+// until that planet stands clear of the words and buttons. A match begun with
+// a key glides out to the map.
 //
 // Where it is depends on the tick alone, so a film of it is always the same,
 // except that a touch ends it, for good: it is over once frame.touches is not
-// what it was when the zoom began.
+// what it was when the zoom began. A finger that was down before the last blow
+// ends nothing: the camera sets out when it lifts.
 
 const WHOLE = [0, 0, 1280, 720];
-const IN = 720, OUT = 80, NEAR = 70, BACK = 420; // ticks each move takes
-let shown = null; // {view, t, touches}: what the camera last said, for the next match
+const IN = 720, OUT = 80, NEAR = 70, STAY = 105, BACK = 240; // ticks each move takes, and how long it stays close
+// What is shown: view, a part of the map; far, the part of the sky behind it;
+// veil, 0 to 1, how far the prize is lost in the dark. At the start it could
+// only stand behind the words.
+const PLAIN = { view: WHOLE, far: WHOLE, veil: 0 };
+const PRIZE = { x: 640, y: 250 }, VEIL = 135; // where it is, and how far its ships go round it
+let shown = null; // what the camera last said, with {t, touches}: for the drawing, and the next match
 
 const soft = (x) => { const k = clamp(x); return k * k * k * (k * (k * 6 - 15) + 10); };
 
@@ -377,30 +388,53 @@ function between(a, b, k) {
   const near = Math.abs(b[2] - a[2]) < 1 ? k : (a[2] * (b[2] / a[2]) ** k - a[2]) / (b[2] - a[2]);
   return a.map((v, i) => v + (b[i] - v) * near);
 }
+const blendTo = (a, b, k) => ({ view: between(a.view, b.view, k), far: between(a.far, b.far, k), veil: a.veil + (b.veil - a.veil) * clamp(k) });
 
-// The sunrise and the prize over it, never quite still. y: how far down the
-// map it looks, so that the sun stands clear of the words and buttons.
-const sunrise = (t, y) => part(640 + 24 * Math.sin(t / 640), y + 5 * Math.cos(t / 830), 740 + 22 * Math.cos(t / 910));
+// Behind the start: never quite still.
+const start = (t) => ({
+  view: part(640 + 8 * Math.sin(t / 640), 336 + 4 * Math.cos(t / 830), 1156 + 8 * Math.cos(t / 910)),
+  far: part(640 + 17 * Math.sin(t / 640), 334 + 4 * Math.cos(t / 830), 800 + 15 * Math.cos(t / 910)), veil: 1,
+});
+
+// Behind the end: the planet at (x, y) stands beside "Play again", on its own
+// side of the map; one from the top above that, one from low down under the
+// buttons, as the map's edge has it. The sun comes up between.
+function rest({ x, y }, t) {
+  const width = 600 + 10 * Math.cos(t / 910), z = 1280 / width, side = x < 640 ? -1 : 1, low = y > 450;
+  const sx = 640 + side * (low ? 320 : 400), sy = low ? 652 : 352;
+  return {
+    view: part(x + (640 - sx) / z + 6 * Math.sin(t / 640), y + (360 - sy) / z + 3 * Math.cos(t / 830), width),
+    far: part(640 - side * 140 + 9 * Math.sin(t / 640), 290 + 3 * Math.cos(t / 830), 902 + 12 * Math.cos(t / 910)), veil: 0,
+  };
+}
 
 function where({ screen, t, touches = 0 }, memory) {
   const { born, from, ended } = memory;
-  if (screen === 'title') return touches ? null : between(WHOLE, sunrise(t - born, 302), soft((t - born) / IN));
-  if (!ended) {
-    memory.touches = touches;
-    return from && from.touches === touches && t - born < OUT ? between(from.view, WHOLE, soft((t - born) / OUT)) : null;
-  }
-  const a = t - ended.t;
+  if (screen === 'title') return touches ? null : blendTo(PLAIN, start(t - born), soft((t - born) / IN));
+  if (!ended) return from && from.touches === touches && t - born < OUT ? blendTo(from, PLAIN, soft((t - born) / OUT)) : null;
   if (touches !== memory.touches) return null;
-  const close = between(WHOLE, part(ended.x, ended.y, 540 + a * 0.15), soft(a / NEAR));
-  return between(close, sunrise(a, 240), soft((a - 150) / BACK));
+  const a = t - ended.t, last = rest(ended.planet === null ? PRIZE : ended, a);
+  if (ended.t - ended.blow > NEAR) return blendTo(PLAIN, last, soft(a / BACK)); // set out late: the words are there, or nearly
+  const view = between(WHOLE, part(ended.x, ended.y, 540 + a * 0.15), soft(a / NEAR));
+  return blendTo({ view, far: view.map((v, i) => v + (WHOLE[i] - v) * 0.3), veil: 0 }, last, soft((a - STAY) / BACK));
+}
+
+// Asked before every frame, also while a finger is down. What it sees at the
+// first frame after the last blow was touched before the blow.
+export function heed({ t, finger, touches = 0 }, memory) {
+  const { ended } = memory;
+  if (!memory.told) memory.touches = touches;
+  memory.told = ended !== null;
+  if (ended && finger && touches === memory.touches) ended.t = t; // still held: wait for it
 }
 
 // The part of the map to show, [x, y, width, height], or null for all of it.
 // Asked before every frame when no finger is down and motion is welcome.
 export function camera(frame, memory) {
-  const view = where(frame, memory);
-  shown = view && { view, t: frame.t, touches: frame.touches ?? 0 };
-  return view;
+  heed(frame, memory);
+  const now = where(frame, memory);
+  shown = now && { ...now, t: frame.t, touches: frame.touches ?? 0 };
+  return now && now.view;
 }
 
 // --- drawing ---
@@ -417,7 +451,7 @@ export function create(kit) {
   const planets = quads(3, 32), fire = quads(3, 80), sparks = quads(3, 900), rings = quads(3, 60);
   let sky = null, skyDot = 1, drawn = false; // the whole map's, larger than the screen
   let near = null, nearFor = ''; // a part of it as fine as the screen, only for fleets.look
-  let ground = null;
+  let ground = null, sight = PLAIN, veiled = false; // veiled: the veil was drawn once
 
   const paint = (to, view, dot1) => { into(to); blend('off'); P.sky.use({ view, dot1 }); full(); };
 
@@ -487,6 +521,8 @@ export function create(kit) {
     // drawn here too.
     stage(frame, memory) {
       const { state, t, view, lights } = frame;
+      heed(frame, memory);
+      sight = shown?.view === view ? shown : PLAIN;
       planets.clear(); fire.clear(); sparks.clear(); rings.clear();
       for (const p of state.planets) {
         const who = WHO[p.owner], took = memory.taken[p.id], burns = memory.siege[p.id] ?? 0, since = took ? t - took.t : 999;
@@ -515,12 +551,11 @@ export function create(kit) {
       }
     },
 
-    // First of all: the sky, then the planets. As the camera goes in, the sky
-    // comes nearer more slowly than they do, for it is far away.
+    // First of all: the sky, then the planets. The sky moves less than they do
+    // as the camera goes in, for it is far away; how much, the camera says.
     under({ view, light, tile, t, dot1, reduced, close }) {
-      const far = close ? view : view.map((v, i) => v + (WHOLE[i] - v) * 0.3);
       blend('off');
-      P.back.use({ sky: (close ? near : sky).tex, light, tile, far, from: close ? view : WHOLE, t, bolts: reduced ? 0 : 1 });
+      P.back.use({ sky: (close ? near : sky).tex, light, tile, far: close ? view : sight.far, from: close ? view : WHOLE, t, bolts: reduced ? 0 : 1, veil: [0, 0, 0, 0] });
       full();
       blend('over');
       P.planet.use({ view, light, tile, t, dot1, ground: ground.all[0], slopes: ground.all[1], calm: reduced ? 1 : 0 });
@@ -528,8 +563,14 @@ export function create(kit) {
     },
 
     // Last of all, over the ships: a planet's fall.
-    over({ view, tile }) {
+    over({ view, tile, light, t, reduced }) {
       blend('over');
+      if (sight.veil > 0 || !veiled) { // the same sky again, over the prize and its ships
+        veiled = true;
+        P.back.use({ sky: sky.tex, light, tile, far: sight.far, from: WHOLE, t, bolts: reduced ? 0 : 1,
+          veil: [(PRIZE.x - view[0]) / view[2], 1 - (PRIZE.y - view[1]) / view[3], VEIL / view[3], sight.veil] });
+        full();
+      }
       for (const [how, list] of [[P.ball, fire], [P.ring, rings], [P.spark, sparks]]) { how.use({ view, tile }); list.draw(); }
     },
   };
