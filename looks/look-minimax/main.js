@@ -35,7 +35,8 @@ const SIDE = { blue: BLUE, red: RED, neutral: GREY };
 const IDX = { blue: 0, red: 1, neutral: 2 };
 const INK = { blue: [0.60, 0.88, 1.0], red: [1.0, 0.62, 0.30], neutral: [0.80, 0.82, 0.86] };
 const WHITE = [1.0, 1.0, 1.0];
-const SUN = [640, -34, 520];          // where the light comes from (x, y, height)
+const SUN = [640, -34, 300];          // where the light comes from (x, y, height)
+const SHIP_LIGHT = 420;               // the ships take it a little higher, so their decks stay readable
 const PAL = new Float32Array([...BLUE, ...RED, ...GREY]);
 
 // ---- programs, buffers, textures: all made now, before anything is shown -------
@@ -117,7 +118,7 @@ const atlas = makeTextAtlas(gl);
 // ---- what each world is made of ------------------------------------------------
 // kind (0 rock, 1 living, 2 gas, 3 molten), three surface colours, air, cloud, spin
 const STYLES = [
-  { kind: 1, a: [0.015, 0.070, 0.230], b: [0.10, 0.30, 0.16], c: [0.50, 0.44, 0.36], air: [0.30, 0.62, 1.0], cloud: 0.62, spin: 0.004 },
+  { kind: 1, a: [0.015, 0.085, 0.300], b: [0.10, 0.30, 0.16], c: [0.50, 0.44, 0.36], air: [0.30, 0.62, 1.0], cloud: 0.48, spin: 0.004 },
   { kind: 0, a: [0.42, 0.52, 0.62], b: [0.80, 0.88, 0.95], c: [0.25, 0.45, 0.62], air: [0.55, 0.78, 0.95], cloud: 0, spin: 0.003 },
   { kind: 1, a: [0.020, 0.150, 0.200], b: [0.20, 0.42, 0.12], c: [0.75, 0.62, 0.30], air: [0.35, 0.85, 0.65], cloud: 0.50, spin: 0.005 },
   { kind: 0, a: [0.22, 0.19, 0.18], b: [0.50, 0.44, 0.40], c: [0.12, 0.10, 0.10], air: [0.65, 0.62, 0.60], cloud: 0, spin: 0.002 },
@@ -157,7 +158,7 @@ function fit() {
 }
 
 let play;
-window.__look = { gl, targets: () => targets, L, cam, canvas, get play() { return play; }, off: {} };   // for the probe
+window.__look = { gl, targets: () => targets, L, cam, canvas, atlas, get play() { return play; }, off: {} };   // for the probe
 // ---- gathering one frame -------------------------------------------------------
 const fr = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const counts = [];
@@ -262,16 +263,17 @@ function assemble() {
     const lastTick = alive ? now : r.buf[4];
     const twin = r.kind === 0 || r.kind === 2;
     const width = twin ? 1.25 : r.kind === 1 ? 2.3 : 1.6;
+    const sweep = r.flying ? TRAIL_TICKS : TRAIL_TICKS * 0.4;   // slower round a planet: a shorter wake
     for (let e = 0; e < (twin ? 2 : 1); e++) {
       const off = e * 2;
-      const headAge = alive ? 0 : (now - lastTick) / TRAIL_TICKS;
+      const headAge = alive ? 0 : (now - lastTick) / sweep;
       if (e === 0) { tpts[0] = thead[0]; tpts[1] = thead[1]; tpts[2] = headAge; }
       const start = e === 0 ? 1 : 0;
       if (e === 1) { tpts[0] = thead[2]; tpts[1] = thead[3]; tpts[2] = headAge; }
       for (let i = start; i < TRAIL_N; i++) {
         const j = Math.min(i - 1, r.n - 1), q = (i - 1) * 5 + off;
         const k = i * 3;
-        if (i - 1 < r.n) { tpts[k] = r.buf[q]; tpts[k + 1] = r.buf[q + 1]; tpts[k + 2] = (now - r.buf[(i - 1) * 5 + 4]) / TRAIL_TICKS; }
+        if (i - 1 < r.n) { tpts[k] = r.buf[q]; tpts[k + 1] = r.buf[q + 1]; tpts[k + 2] = (now - r.buf[(i - 1) * 5 + 4]) / sweep; }
         else { tpts[k] = tpts[k - 3]; tpts[k + 1] = tpts[k - 2]; tpts[k + 2] = 1; }
       }
       ribbon(tpts, r.kind, width);
@@ -332,8 +334,8 @@ function assemble() {
     let other = null;
     for (const s of ['blue', 'red', 'neutral']) if (s !== p.owner && c[s] > 0 && (!other || c[s] > c[other])) other = s;
     if (other) {
-      text(String(own), p.x, p.y - 13, 27, WHITE);
-      text(String(c[other]), p.x, p.y + 14, 27, INK[other]);
+      text(String(own), p.x, p.y - 12, 26, WHITE);
+      text(String(c[other]), p.x, p.y + 13, 26, INK[other]);
     } else text(String(own), p.x, p.y + 1, 30, WHITE);
     if (p.shield) ring(p.x, p.y, p.radius + 21, 1.6, SIDE[p.shield.side], 0.8 + 0.25 * Math.sin(now * 0.1), 3, 0.15);
   }
@@ -409,7 +411,7 @@ function render() {
   }
 
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SUN[2]); L.ship.draw();
+  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SHIP_LIGHT); L.ship.draw();
 
   gl.blendFunc(gl.ONE, gl.ONE);
   const off = window.__look.off;

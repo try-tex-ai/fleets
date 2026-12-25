@@ -113,10 +113,10 @@ export function createPlay(sceneName, seed) {
       const s = ships[i];
       let r = recs.get(s.id);
       if (!r) {
-        r = { id: s.id, kind: kindOf(s), n: 0, buf: new Float32Array(TRAIL_N * 5), born: now, boostUntil: 0, hitAt: -9999, seen: now, x: 0, y: 0, h: 0 };
+        r = { id: s.id, kind: kindOf(s), n: 0, buf: new Float32Array(TRAIL_N * 5), born: now, boostUntil: 0, hitAt: -9999, seen: now, x: 0, y: 0, h: 0, flying: s.planet === null };
         recs.set(s.id, r);
       }
-      r.seen = now; r.x = s.x; r.y = s.y; r.h = s.heading;
+      r.seen = now; r.x = s.x; r.y = s.y; r.h = s.heading; r.flying = s.planet === null;
       if (sample) {
         r.buf.copyWithin(5, 0, (TRAIL_N - 1) * 5);
         engines(r.kind, s.x, s.y, s.heading, r.buf, 0);

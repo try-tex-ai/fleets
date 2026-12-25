@@ -50,15 +50,16 @@ vec3 stars(vec2 mp, float cell, float rad, float dens, float seed, float sparkle
   float rr = rad * (0.75 + 1.5 * m);
   float tw = 1.0 - sparkle * (0.5 + 0.5 * sin(u_tick * (0.03 + 0.06 * h.w) + h.w * 40.0));
   vec3 tint = mix(vec3(1.0, 0.74, 0.50), vec3(0.62, 0.80, 1.0), smoothstep(0.15, 0.85, k.y));
-  vec3 c = tint * exp(-dot(d, d) / (rr * rr)) * (0.25 + 1.0 * m) * tw;
-  if (m > 0.5) {
-    float s = (m - 0.5) * 2.0;
-    c += tint * s * 0.8 * (exp(-abs(d.y) / (rr * 0.35)) * exp(-abs(d.x) / (rr * 6.0)) + exp(-abs(d.x) / (rr * 0.35)) * exp(-abs(d.y) / (rr * 6.0)));
+  vec3 c = tint * exp(-dot(d, d) / (rr * rr)) * (0.16 + 0.9 * m) * tw;
+  if (m > 0.82) {   // only the very brightest get rays
+    float s = (m - 0.82) / 0.18;
+    c += tint * s * 0.7 * (exp(-abs(d.y) / (rr * 0.35)) * exp(-abs(d.x) / (rr * 4.5)) + exp(-abs(d.x) / (rr * 0.35)) * exp(-abs(d.y) / (rr * 4.5)));
   }
   return c;
 }
 
-// rgb: the gas. a: how much dark dust lies in front.
+// rgb: the gas. a: how much dark dust lies in front. Most of the sky is left
+// empty, so that ships and worlds stand out against it.
 vec4 nebula(vec2 mp) {
   vec2 p = mp / 1280.0;
   vec2 w1 = texture(u_noise, p * 0.37 + vec2(0.13, 0.57)).rg - 0.5;
@@ -71,16 +72,16 @@ vec4 nebula(vec2 mp) {
   float bx = (mp.x - 640.0 + (mp.y - 360.0) * 0.5) / 640.0;
   float band = exp(-bx * bx);
   float side = smoothstep(0.0, 1.0, (mp.x - 640.0) / 820.0 + 0.5 + w1.x * 0.5);
-  float dens = smoothstep(0.62 - 0.30 * band, 0.95 - 0.25 * band, d);
-  float fil = smoothstep(0.55, 0.92, rid) * dens;
+  float dens = smoothstep(0.58, 1.0, d - 0.10 * band);
+  dens = dens * sqrt(dens);
+  float fil = smoothstep(0.66, 0.96, rid) * dens;
   float dust = smoothstep(0.45, 0.8, c2) * smoothstep(0.35, 0.7, c1) * (0.35 + 0.65 * band);
-  vec3 cool = mix(vec3(0.006, 0.020, 0.060), vec3(0.010, 0.090, 0.230), dens);
-  cool = mix(cool, vec3(0.10, 0.50, 0.85), fil * 0.5);
-  vec3 warm = mix(vec3(0.030, 0.007, 0.024), vec3(0.200, 0.030, 0.045), dens);
-  warm = mix(warm, vec3(0.95, 0.36, 0.16), fil * 0.5);
+  vec3 cool = mix(vec3(0.0022, 0.0055, 0.0160), vec3(0.040, 0.230, 0.500), dens);
+  cool = mix(cool, vec3(0.22, 0.62, 0.95), fil * 0.55);
+  vec3 warm = mix(vec3(0.0090, 0.0030, 0.0085), vec3(0.440, 0.070, 0.100), dens);
+  warm = mix(warm, vec3(1.00, 0.42, 0.20), fil * 0.55);
   vec3 col = mix(cool, warm, side);
-  col += vec3(0.20, 0.10, 0.42) * dens * band * 0.35;
-  col += mix(vec3(0.006, 0.010, 0.026), vec3(0.012, 0.007, 0.024), side) * (1.0 - dens) * (0.7 + 0.6 * c1);
+  col += vec3(0.16, 0.08, 0.34) * dens * band * 0.5;
   col *= 1.0 - 0.8 * dust;
   return vec4(col, dust);
 }
@@ -90,13 +91,13 @@ void main() {
   vec4 neb = nebula(mp);
   vec3 col = neb.rgb;
   float zr = pow(u_px, 0.8);
-  vec3 st = stars(mp, 15.0, 0.55 * zr, 0.55, 3.0, 0.5)
-          + stars(mp, 37.0, 0.80 * zr, 0.50, 17.0, 0.4)
-          + stars(mp, 113.0, 1.15 * zr, 0.60, 41.0, 0.3);
+  vec3 st = stars(mp, 15.0, 0.55 * zr, 0.40, 3.0, 0.5)
+          + stars(mp, 37.0, 0.80 * zr, 0.35, 17.0, 0.4)
+          + stars(mp, 113.0, 1.15 * zr, 0.45, 41.0, 0.3);
   col += st * (1.0 - 0.7 * neb.a);
   vec2 ds = mp - SUN;
   float rs = length(ds);
-  vec3 sun = vec3(1.0, 0.84, 0.62) * (0.50 * exp(-rs / 70.0) + 0.20 * exp(-rs / 230.0) + 0.045 * exp(-rs / 600.0));
+  vec3 sun = vec3(1.0, 0.84, 0.62) * (0.40 * exp(-rs / 70.0) + 0.055 * exp(-rs / 230.0) + 0.006 * exp(-rs / 600.0));
   sun += vec3(1.0, 0.96, 0.88) * smoothstep(42.0, 26.0, rs) * 14.0;
   float rays = exp(-abs(ds.y) * 0.11) * exp(-abs(ds.x) / 420.0);
   sun += vec3(1.0, 0.80, 0.58) * rays * 0.5 * smoothstep(30.0, 70.0, rs);
@@ -211,7 +212,7 @@ void main() {
       vec2 cu = uv * vec2(3.0, 1.5) + so * 3.1 + vec2(u_tick * 0.00035, 0.0);
       float cl = S(cu).g * 0.75 + S(cu * 2.3 + 0.3).a * 0.35;
       float cloud = smoothstep(1.0 - u_def.w, 1.22 - u_def.w, cl);
-      alb = mix(alb, vec3(0.92, 0.95, 1.0), cloud * 0.9);
+      alb = mix(alb, vec3(0.72, 0.76, 0.82), cloud * 0.9);
       spec *= 1.0 - cloud;
       lights = land * (1.0 - ice) * (1.0 - cloud) * smoothstep(0.4, 0.7, h2);
     } else if (u_def.x < 2.5) {
@@ -235,10 +236,10 @@ void main() {
     vec3 n2 = normalize(n + vec3(-dFdx(bump), dFdy(bump), 0.0) * (3.0 / aa) * (1.0 - smoothstep(0.75, 1.0, r)));
     float nl = dot(n2, L);
     float day = smoothstep(-0.10, 0.35, nl);
-    vec3 surf = alb * (vec3(1.0, 0.92, 0.80) * 1.25 * day * (0.3 + 0.7 * max(nl, 0.0)) + vec3(0.030, 0.045, 0.095));
+    vec3 surf = alb * (vec3(1.0, 0.92, 0.80) * 1.0 * day * (0.3 + 0.7 * max(nl, 0.0)) + vec3(0.022, 0.034, 0.075));
     vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
     surf += vec3(1.0, 0.95, 0.85) * pow(max(dot(n2, hv), 0.0), 48.0) * spec * 2.0 * day;
-    surf += u_atmo * pow(1.0 - z, 2.4) * (0.05 + 0.75 * day);
+    surf += u_atmo * pow(1.0 - z, 3.0) * (0.04 + 0.55 * day);
     float night = 1.0 - smoothstep(-0.15, 0.12, nl);
     float lt = pow(S(uv * vec2(22.0, 11.0) + so).a, 4.0) * lights;
     surf += u_own * lt * night * 3.2 * u_mark.w * step(u_mark.x, 1.5);

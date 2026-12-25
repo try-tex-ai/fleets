@@ -161,7 +161,7 @@ void main() {
     emi += vec3(1.0, 0.32, 0.06) * 2.6 * smoothstep(0.70, 0.90, nz) * smoothstep(0.3, 0.9, dmg) * (0.55 + 0.45 * sin(u_tick * 0.9 + seed * 50.0));
 
     float ndl = max(dot(n, L), 0.0);
-    col = alb * (vec3(1.0, 0.94, 0.84) * 1.15 * ndl * sh + vec3(0.06, 0.08, 0.14) + side * 0.06);
+    col = alb * (vec3(1.0, 0.94, 0.84) * 1.35 * ndl * sh + vec3(0.06, 0.08, 0.14) + side * 0.06);
     col += vec3(1.0, 0.97, 0.92) * pow(max(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 70.0) * sh * 0.5 * gloss;
     col += emi * appear;
     col += vec3(1.0, 0.95, 0.88) * v_c.y * (0.35 + 0.5 * smoothstep(0.0, 1.4, -d));   // struck: the plates light up, brightest at the rim
@@ -177,7 +177,7 @@ void main() {
   float wd = es * mix(1.55, 0.3, clamp(t, 0.0, 1.0));
   float prof = exp(-(dp.y * dp.y) / (wd * wd));
   float flame = prof * step(0.0, -dp.x) * pow(max(1.0 - t, 0.0), 1.3) * step(t, 1.0);
-  float halo = exp(-dot(dp, dp) / (5.0 * es * es)) * 0.16;
+  float halo = exp(-dot(dp, dp) / (5.0 * es * es)) * 0.2;
   vec3 glow = (side * (halo + flame * 1.0) + vec3(1.0, 0.95, 0.9) * flame * prof * prof * 0.5 * max(1.0 - t * 1.6, 0.0)) * appear * (1.0 + 0.6 * v_b.y);
   o = vec4(col * alpha + glow, alpha);
 }`;
@@ -198,7 +198,7 @@ out vec4 o;
 void main() {
   float w = max(0.0, 1.0 - v_v.y * v_v.y), f = max(0.0, 1.0 - v_v.x);
   vec3 c = v_v.z < 0.5 ? u_pal[0] : (v_v.z < 1.5 ? u_pal[1] : u_pal[2]);
-  o = vec4(c * w * w * f * sqrt(f) * 0.85, 0.0);
+  o = vec4(c * w * w * f * sqrt(f) * 0.6, 0.0);
 }`;
 
 // ---- bolts and sparks: a streak from one point to another ----------------------

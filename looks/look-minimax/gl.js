@@ -134,23 +134,48 @@ export function makeNoise(size = 512) {
   return out;
 }
 
-// The letters and figures, drawn once into a texture with the browser's own
-// canvas. R: the figure itself. G: the figure with a dark outline round it.
+// The figures and the few letters the HUD needs, as a stroke alphabet of our
+// own: each one a few pen strokes on a grid four wide and six tall, with cut
+// corners. Drawn once into a texture with canvas paths. R: the stroke itself.
+// G: the stroke with a dark outline round it.
+const GLYPHS = {
+  0: [4, [[[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0]]]],
+  1: [3, [[[0.6, 1.2], [1.6, 0], [1.6, 6]], [[0.4, 6], [2.8, 6]]]],
+  2: [4, [[[0, 1], [1, 0], [3, 0], [4, 1], [4, 2.3], [0, 5.1], [0, 6], [4, 6]]]],
+  3: [4, [[[0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3], [1.5, 3]], [[3, 3], [4, 4], [4, 5], [3, 6], [1, 6], [0, 5]]]],
+  4: [4, [[[3, 6], [3, 0], [0, 4.1], [4, 4.1]]]],
+  5: [4, [[[4, 0], [0, 0], [0, 2.6], [2.8, 2.6], [4, 3.6], [4, 5], [3, 6], [1, 6], [0, 5]]]],
+  6: [4, [[[4, 1], [3, 0], [1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 3.8], [3, 2.8], [0, 2.8]]]],
+  7: [4, [[[0, 0], [4, 0], [1.5, 6]]]],
+  8: [4, [[[1, 3], [0, 2], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3], [1, 3], [0, 4], [0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3]]]],
+  9: [4, [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0], [0, 1], [0, 2.2], [1, 3.2], [4, 3.2]]]],
+  A: [4, [[[0, 6], [0, 1.6], [1.6, 0], [2.4, 0], [4, 1.6], [4, 6]], [[0, 3.9], [4, 3.9]]]],
+  E: [3.6, [[[3.6, 0], [0, 0], [0, 6], [3.6, 6]], [[0, 3], [2.8, 3]]]],
+  H: [4, [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]]],
+  I: [2, [[[1, 0], [1, 6]], [[0, 0], [2, 0]], [[0, 6], [2, 6]]]],
+  L: [3.4, [[[0, 0], [0, 6], [3.4, 6]]]],
+  M: [4.4, [[[0, 6], [0, 0], [2.2, 3.2], [4.4, 0], [4.4, 6]]]],
+  N: [4, [[[0, 6], [0, 0], [4, 6], [4, 0]]]],
+  O: [4, [[[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0]]]],
+  P: [4, [[[0, 6], [0, 0], [3, 0], [4, 1], [4, 2.4], [3, 3.4], [0, 3.4]]]],
+  R: [4, [[[0, 6], [0, 0], [3, 0], [4, 1], [4, 2.4], [3, 3.4], [0, 3.4]], [[2, 3.4], [4, 6]]]],
+  S: [4, [[[4, 0], [0, 0], [0, 2.6], [2.8, 2.6], [4, 3.6], [4, 5], [3, 6], [1, 6], [0, 5]]]],
+  T: [4, [[[0, 0], [4, 0]], [[2, 0], [2, 6]]]],
+  U: [4, [[[0, 0], [0, 5], [1, 6], [3, 6], [4, 5], [4, 0]]]],
+  V: [4, [[[0, 0], [2, 6], [4, 0]]]],
+  Y: [4, [[[0, 0], [2, 3], [4, 0]], [[2, 3], [2, 6]]]],
+  '·': [1.2, [[[0.6, 2.8], [0.6, 3.2]]]],
+};
 export function makeTextAtlas(gl) {
-  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ·+-%:';
-  const px = 64, pad = 9, line = 7.5, W = 1024;
-  const font = `800 ${px}px "Avenir Next", "Segoe UI", "Helvetica Neue", Roboto, "DejaVu Sans", Arial, sans-serif`;
-  const probe = document.createElement('canvas').getContext('2d');
-  probe.font = font;
-  const m = probe.measureText('0');
-  const ascent = Math.ceil(m.actualBoundingBoxAscent);
-  const rowH = px + pad * 2 + 4;
+  const unit = 8, pad = 9, line = 7, gap = 1.35, W = 1024;
+  const rowH = 6 * unit + pad * 2;
   let x = 0, y = 0;
-  const glyphs = {};
-  for (const ch of chars) {
-    const w = Math.ceil(probe.measureText(ch).width);
+  const glyphs = { ' ': { x: 0, y: 0, w: 0, h: rowH, adv: 3.2 * unit, shape: null } };
+  for (const key of Object.keys(GLYPHS)) {
+    const [gw, strokes] = GLYPHS[key];
+    const w = Math.ceil(gw * unit);
     if (x + w + pad * 2 > W) { x = 0; y += rowH; }
-    glyphs[ch] = { x: x + pad, y: y + pad, w: w + pad * 2, h: rowH, adv: probe.measureText(ch).width, shape: null };
+    glyphs[key] = { x: x + pad, y: y + pad, w: w + pad * 2, h: rowH, adv: (gw + gap) * unit, shape: null, strokes };
     x += w + pad * 2;
   }
   // Two marks, drawn not typed: a smooth double ring, and a ring with teeth.
@@ -169,28 +194,33 @@ export function makeTextAtlas(gl) {
       g.fill();
     },
   };
-  const shapeLine = 5;
+  const shapeLine = 5, size = 64;
   for (const key of Object.keys(shapes)) {
-    glyphs[key] = { x: x + pad, y: y + pad, w: px + pad * 2, h: rowH, adv: px, shape: key };
-    x += px + pad * 2;
+    glyphs[key] = { x: x + pad, y: y + pad, w: size + pad * 2, h: rowH, adv: size, shape: key };
+    x += size + pad * 2;
   }
-  let H = 256;
+  let H = 128;
   while (H < y + rowH) H *= 2;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  const draw = (stroke) => {
+  const draw = (outline) => {
     g.clearRect(0, 0, W, H);
-    g.font = font; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = line;
-    g.fillStyle = '#fff'; g.strokeStyle = '#fff';
-    for (const ch of chars) {
-      const q = glyphs[ch];
-      if (stroke) { g.strokeText(ch, q.x, q.y + ascent); g.fillText(ch, q.x, q.y + ascent); } else g.fillText(ch, q.x, q.y + ascent);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff';
+    for (const key of Object.keys(GLYPHS)) {
+      const q = glyphs[key];
+      g.lineWidth = outline ? line + 7.5 : line;
+      for (const stroke of q.strokes) {
+        g.beginPath();
+        stroke.forEach(([px, py], i) => (i ? g.lineTo(q.x + px * unit, q.y + py * unit) : g.moveTo(q.x + px * unit, q.y + py * unit)));
+        g.stroke();
+      }
     }
     for (const key of Object.keys(shapes)) {
       const q = glyphs[key];
-      g.lineWidth = stroke ? shapeLine + line : shapeLine;
-      shapes[key](g, q.x + px / 2, q.y + ascent * 0.5);
+      g.lineWidth = outline ? shapeLine + 7.5 : shapeLine;
+      shapes[key](g, q.x + size / 2, q.y + 6 * unit / 2);
     }
     return g.getImageData(0, 0, W, H).data;
   };
@@ -206,6 +236,6 @@ export function makeTextAtlas(gl) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  // size: em in texture px; cap: the figures' height from the base line; metrics for centring
-  return { tex: t, glyphs, px, ascent, W, H };
+  // px: the size text() calls a letter; ascent: a figure's height in the texture
+  return { tex: t, glyphs, px: 64, ascent: 6 * unit, W, H };
 }
