@@ -77,7 +77,7 @@ function builder() {
     for (const [a, b, c] of triangulate(q)) tri(high[a], high[b], high[c], top);
   };
   // A smooth half ellipsoid.
-  const dome = (cx, cy, cz, rx, ry, rz, m, us = 14, vs = 5) => {
+  const dome = (cx, cy, cz, rx, ry, rz, m, us = 10, vs = 3) => {
     const at = (i, j) => {
       const a = (i / us) * Math.PI * 2, b = (j / vs) * Math.PI / 2;
       const nx = Math.cos(a) * Math.cos(b), ny = Math.sin(a) * Math.cos(b), nz = Math.sin(b);

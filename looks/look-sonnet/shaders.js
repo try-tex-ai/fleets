@@ -9,10 +9,10 @@ float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*noise(p);p=p*2.03+ve
 `;
 
 const LIGHTS = `
-uniform vec4 uLightPos[20]; uniform vec3 uLightCol[20];
+uniform vec4 uLightPos[12]; uniform vec3 uLightCol[12];
 vec3 lightsAt(vec3 p, vec3 n){
  vec3 s=vec3(0);
- for(int i=0;i<20;i++){
+ for(int i=0;i<12;i++){
   vec4 L=uLightPos[i]; if(L.w<=0.) continue;
   vec3 d=vec3(L.xy,L.z)-p; float l=length(d); float k=max(0.,1.-l/L.w);
   s+=uLightCol[i]*k*k*max(0.,dot(n,d/max(l,.001))*.8+.2);
@@ -81,22 +81,12 @@ void main(){vec2 c=vec2(gl_VertexID&1,(gl_VertexID>>1)&1)*2.-1.;
  vP=c*uQuad.z; vec2 m=uQuad.xy+vP; vec2 u=(m-uView.xy)/uView.zw;
  gl_Position=vec4(u.x*2.-1.,1.-u.y*2.,0,1);}`;
 
-const PLANET_FS = HEAD + NOISE + LIGHTS + `
-in vec2 vP; out vec4 o;
-uniform vec4 uQuad;          // x, y, half size, radius
-uniform float uTick, uKind, uSeed, uDamage, uStrength, uPx, uWipe;
-uniform vec3 uOwner, uOld; uniform float uSide, uOldSide; uniform vec2 uFrom; uniform vec3 uScars[6];
-
-vec3 spin(vec3 n){
- float tl=.42; n.xy=mat2(cos(tl),-sin(tl),sin(tl),cos(tl))*n.xy;
- n.yz=mat2(cos(.35),-sin(.35),sin(.35),cos(.35))*n.yz;
- float a=uTick*.0022+uSeed; n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz;
- return n;
-}
+const BAKE_FS = HEAD + NOISE + `
+in vec2 vUv; uniform float uKind, uSeed;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 // kind: 0 living world, 1 fire world, 2 banded giant, 3 ice, 4 cratered rock, 5 jungle moon
-uniform vec3 uFire;
-void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 glow){
- spec=0.; glow=vec3(0); vec3 s=q+uSeed*7.;
+void surface(vec3 q, out vec3 alb, out float spec, out float height, out float glow){
+ spec=0.; glow=0.; vec3 s=q+uSeed*7.;
  if(uKind<.5){
   float h=fbm(s*2.2+fbm(s*3.)*1.2); height=max(h,.5);
   float land=smoothstep(.5,.52,h);
@@ -110,7 +100,7 @@ void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 gl
   alb=mix(vec3(.09,.035,.03),vec3(.45,.17,.07),smoothstep(.35,.7,h));
   alb=mix(alb,vec3(.6,.38,.2),smoothstep(.6,.75,h));
   float crack=1.-smoothstep(0.,.035,abs(fbm(s*3.4+3.)-.5));
-  glow=uFire*crack*smoothstep(.55,.4,h)*(.75+.25*sin(uTick*.05+h*30.));
+  glow=crack*smoothstep(.55,.4,h);
  }else if(uKind<2.5){
   float w=fbm(vec3(s.x*2.,s.y*5.,s.z*2.));
   float b=q.y*9.+w*2.6;
@@ -146,6 +136,33 @@ void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 gl
  }
 }
 
+void main(){
+ float lon=(vUv.x-.5)*6.2831853, lat=(vUv.y-.5)*3.14159265;
+ vec3 q=vec3(cos(lat)*cos(lon), sin(lat), cos(lat)*sin(lon));
+ vec3 alb; float spec,h,glow; surface(q,alb,spec,h,glow);
+ float cloud=0.;
+ if(uKind<.5||uKind>4.5){vec3 cq=q*3.+uSeed; cloud=smoothstep(.52,.75,fbm(cq+fbm(cq*1.7)*1.4));}
+ float town=smoothstep(.48,.7,noise(q*6.+uSeed))*smoothstep(.4,.6,noise(q*2.7));
+ float lamp=smoothstep(.62,.8,noise(q*46.))+smoothstep(.7,.85,noise(q*23.+5.))*.6;
+ o0=vec4(sqrt(clamp(alb,0.,1.)),clamp(h,0.,1.));
+ o1=vec4(cloud,glow,fbm(q*4.5+19.),town*(lamp*.6+.02));
+}`;
+
+const PLANET_FS = HEAD + NOISE + LIGHTS + `
+in vec2 vP; out vec4 o;
+uniform vec4 uQuad;          // x, y, half size, radius
+uniform sampler2D uMap0, uMap1; uniform vec3 uFire;
+uniform float uTick, uKind, uSeed, uDamage, uStrength, uPx, uWipe;
+uniform vec3 uOwner, uOld; uniform float uSide, uOldSide; uniform vec2 uFrom; uniform vec3 uScars[6];
+
+vec3 spin(vec3 n){
+ float tl=.42; n.xy=mat2(cos(tl),-sin(tl),sin(tl),cos(tl))*n.xy;
+ n.yz=mat2(cos(.35),-sin(.35),sin(.35),cos(.35))*n.yz;
+ float a=uTick*.0022+uSeed; n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz;
+ return n;
+}
+vec2 mapUv(vec3 q){return vec2(atan(q.z,q.x)/6.2831853+.5, asin(clamp(q.y,-1.,1.))/3.14159265+.5);}
+
 vec4 rings(vec2 p, float R){
  // the giant's rings, a flat disc seen at a slant
  float a=-.32; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p; q.y/=.27;
@@ -171,12 +188,16 @@ void main(){
  vec3 own=front>0.?uOwner:uOld; float side=front>0.?uSide:uOldSide;
  if(r<1.+uPx/R){
   vec3 n=vec3(p/R,sqrt(max(0.,1.-r*r)));
-  vec3 q=spin(n);
-  vec3 alb,glow; float spec,h; surface(q,alb,spec,h,glow);
+  vec3 q=spin(n); vec2 uv=mapUv(q);
+  float lod=max(0.,log2(163.*uPx/R));
+  vec4 m0=textureLod(uMap0,uv,lod), m1=textureLod(uMap1,uv,lod);
+  vec3 alb=m0.rgb*m0.rgb; float h=m0.a;
+  float spec=uKind<.5?(1.-smoothstep(.5,.52,h))*.9:uKind>2.5&&uKind<3.5?.5:0.;
+  vec3 glow=uFire*m1.g*(.75+.25*sin(uTick*.05+h*30.));
   vec3 nn=n;
   if(uKind!=2.&&uDamage>-1.){
-   vec3 a2,g2; float s2,hx,hy; vec3 e=vec3(.03,0,0);
-   surface(spin(normalize(n+e.xyy)),a2,s2,hx,g2); surface(spin(normalize(n+e.yxy)),a2,s2,hy,g2);
+   vec3 e=vec3(.03,0,0);
+   float hx=textureLod(uMap0,mapUv(spin(normalize(n+e.xyy))),lod).a, hy=textureLod(uMap0,mapUv(spin(normalize(n+e.yxy))),lod).a;
    nn=normalize(n-vec3(hx-h,hy-h,0.)*3.2);
   }
   float sun=dot(nn,SUN);
@@ -185,22 +206,19 @@ void main(){
   col+=vec3(1.,.85,.6)*spec*pow(max(0.,dot(reflect(-SUN,nn),vec3(0,0,1))),24.)*day;
   // clouds
   if(uKind<.5||uKind>4.5){
-   vec3 cq=spin(n)*3.+vec3(uTick*.0012,0,0)+uSeed;
-   float cl=smoothstep(.52,.75,fbm(cq+fbm(cq*1.7)*1.4));
+   float cl=textureLod(uMap1,uv+vec2(uTick*.00006,0),lod).r;
    col=mix(col,vec3(.9,.93,1.)*(max(0.,dot(n,SUN))*1.3+.04),cl*.75);
   }
   col+=glow;
   if(side>.5&&side<1.5) col=mix(col,vec3(dot(col,vec3(.3,.55,.15)))*vec3(.55,.85,1.45),.45);
   // the owner's cities on the night side
   if(side>.5){
-   float c=smoothstep(.62,.72,noise(q*13.+uSeed))*smoothstep(.45,.62,noise(q*4.5));
-   float grid=step(.5,noise(q*34.));
-   col+=own*c*grid*(1.-day)*3.2;
+   col+=mix(own,vec3(1.),.3)*m1.a*5.*(1.-day)*smoothstep(.15,.5,n.z);
   }
   // bombardment scars and burning
   float burn=0.;
   if(uDamage>0.){
-   float b=fbm(q*4.5+19.);
+   float b=m1.b;
    float hot=smoothstep(.72-uDamage*.28,.80-uDamage*.28,b);
    col=mix(col,vec3(.015,.008,.006),smoothstep(.66-uDamage*.3,.76-uDamage*.3,b)*.85);
    col+=mix(vec3(3.2,.8,.12),uFire*1.2,.8)*hot*(.6+.4*noise(q*20.+uTick*.08));
@@ -239,7 +257,8 @@ void main(){
  }
  // the owner's mark around it: blue a smooth double line, red a toothed one
  {
-  float rr=length(p)-(R+6.);
+  float thin=clamp(uPx*1.7,.45,1.);
+  float rr=(length(p)-(R+6.))/thin;
   float ang=atan(p.y,p.x);
   float turn=fract(ang/6.28318+.25);
   float filled=turn<=uStrength+.001?1.:.22;
@@ -249,7 +268,7 @@ void main(){
   }else if(side>1.5){
    float n=floor(R*.42);
    float t=abs(fract(turn*n)-.5)*2.; 
-   float edge=rr-(1.-t)*4.;
+   float edge=rr-(1.-t)*4./thin;
    m=smoothstep(uPx,-uPx*.2,abs(edge)-.8)*.9+.22*exp(-abs(edge)/2.2);
   }else{
    float dash=smoothstep(.35,.45,abs(fract(turn*R*.5)-.5));
@@ -496,7 +515,7 @@ void main(){
   vec4 s=texture(uT,uv);
   o=vec4(vC.rgb*s.g*s.a, s.a)*vC.a; return;
  }
- float s=vH.y/22.; vec2 h=vH-2.; float d;
+ float s=vH.y/22.; vec2 h=vH-2.*s; float d;
  if(k==0){ vec2 q=abs(p)-h+h.y; d=length(max(q,0.))+min(max(q.x,q.y),0.)-h.y; }          // blue: round ends
  else if(k==1){ vec2 q=abs(p); d=max(q.y-h.y, (q.x-h.x)*.83+q.y*.56); }                   // red: pointed ends
  else if(k==2){ vec2 q=abs(p)-h+3.; d=length(max(q,0.))+min(max(q.x,q.y),0.)-3.; }        // no one: square
@@ -514,5 +533,5 @@ void main(){
 export const SOURCES = {
   sky: [FULL_VS, SKY_FS], copy: [FULL_VS, COPY_FS], planet: [QUAD_VS, PLANET_FS], ship: [SHIP_VS, SHIP_FS],
   trail: [TRAIL_VS, TRAIL_FS], fx: [FX_VS, FX_FS], down: [FULL_VS, DOWN_FS], up: [FULL_VS, UP_FS],
-  final: [FULL_VS, FINAL_FS], ui: [UI_VS, UI_FS],
+  final: [FULL_VS, FINAL_FS], bake: [FULL_VS, BAKE_FS], ui: [UI_VS, UI_FS],
 };

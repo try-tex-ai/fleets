@@ -39,6 +39,34 @@ export function createRenderer(canvas, { calm = false } = {}) {
   const L = { under: list(), fx: list(), trail: list(), ui: list(), ship: [list(), list()] };
 
   const digits = digitTexture(gl);
+  const maps = []; // per planet: its two painted maps
+
+  function bake(p) {
+    const w = 1024, h = 512;
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    const tex = [0, 1].map((i) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+      return t;
+    });
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(prog.bake.p);
+    gl.uniform1f(prog.bake.u.uKind, SURFACE[p.id % SURFACE.length]);
+    gl.uniform1f(prog.bake.u.uSeed, (p.id * 1.37) % 6.28);
+    gl.bindVertexArray(empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.deleteFramebuffer(fb);
+    for (const t of tex) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+    return tex;
+  }
 
   let view = [0, 0, 1280, 720], close = false;
   let size = '', sky, scene, msaa, mips = [];
@@ -46,19 +74,20 @@ export function createRenderer(canvas, { calm = false } = {}) {
   function targets() {
     const box = canvas.getBoundingClientRect();
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const w = Math.max(2, Math.round((box.width || 1280) * dpr)), h = Math.max(2, Math.round((box.height || 720) * dpr));
+    const cw = Math.max(2, Math.round((box.width || 1280) * dpr)), ch = Math.max(2, Math.round((box.height || 720) * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    const w = Math.min(cw, 1600), h = Math.round((ch * w) / cw);
     const key = `${w}x${h}:${view}`;
     if (key === size) return;
     const resized = !size.startsWith(`${w}x${h}:`);
     size = key;
     if (resized) {
-      canvas.width = w; canvas.height = h;
       for (const t of [sky, scene, ...mips]) if (t) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.fb); }
       if (msaa) { gl.deleteFramebuffer(msaa.fb); gl.deleteRenderbuffer(msaa.c); gl.deleteRenderbuffer(msaa.d); }
       sky = texture(gl, w, h, float);
       scene = texture(gl, w, h, float);
       mips = [2, 4, 8, 16, 32].map((k) => texture(gl, Math.max(1, w >> Math.log2(k)), Math.max(1, h >> Math.log2(k)), float));
-      const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+      const samples = Math.min(w > 1300 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
       msaa = { fb: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
       gl.bindFramebuffer(gl.FRAMEBUFFER, msaa.fb);
       gl.bindRenderbuffer(gl.RENDERBUFFER, msaa.c);
@@ -341,7 +370,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
       for (let i = 0; i < l.n; i += 12) put(L.fx, ...l.a.subarray(i, i + 12));
     }
     lights.sort((a, b) => b.w - a.w);
-    return { lights: lights.slice(0, 20), waves: waves.slice(0, 8), scars, flash };
+    return { lights: lights.slice(0, 12), waves: waves.slice(0, 8), scars, flash };
   }
 
   // Counts over everything: whose by shape and colour, how many in figures.
@@ -398,12 +427,14 @@ export function createRenderer(canvas, { calm = false } = {}) {
     return l.n / buf.floats;
   }
 
-  const lightPos = new Float32Array(80), lightCol = new Float32Array(60), waveData = new Float32Array(32), scarData = new Float32Array(18);
+  const lightPos = new Float32Array(48), lightCol = new Float32Array(36), waveData = new Float32Array(32), scarData = new Float32Array(18);
 
   function draw(state, fx) {
     targets();
-    const w = canvas.width, h = canvas.height;
-    const px = view[2] / w;
+    for (const p of state.planets) maps[p.id] ??= bake(p);
+    // the picture behind the counts is drawn no finer than 1920 wide, which a phone can afford
+    const w = scene.w, h = scene.h;
+    const px = view[2] / w, fine = view[2] / canvas.width;
     const { lights, waves, scars, flash } = buildScene(state, fx);
     lightPos.fill(0); lightCol.fill(0); waveData.fill(0);
     lights.forEach((l, i) => { lightPos.set([l.x, l.y, l.z, l.r], i * 4); lightCol.set(l.c, i * 3); });
@@ -435,6 +466,9 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const world = fx.worlds[p.id];
       const wipe = world ? Math.min(1, (tick - world.captured) / 80) : 1;
       const old = wipe < 1 ? world.old : p.owner;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, maps[p.id][1]);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maps[p.id][0]);
+      gl.uniform1i(P.u.uMap0, 0); gl.uniform1i(P.u.uMap1, 1);
       gl.uniform4f(P.u.uQuad, p.x, p.y, p.radius * (p.id === 8 ? 2.1 : 1.75), p.radius);
       gl.uniform1f(P.u.uKind, SURFACE[p.id % SURFACE.length]);
       gl.uniform1f(P.u.uSeed, (p.id * 1.37) % 6.28);
@@ -532,7 +566,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
 
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
+    gl.viewport(0, 0, canvas.width, canvas.height);
     const C = prog.final;
     gl.useProgram(C.p);
     gl.bindTexture(gl.TEXTURE_2D, scene.t);
@@ -552,7 +586,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
     const U = prog.ui;
     gl.useProgram(U.p);
     gl.uniform4f(U.u.uView, ...view);
-    gl.uniform1f(U.u.uPx, px);
+    gl.uniform1f(U.u.uPx, fine);
     gl.bindTexture(gl.TEXTURE_2D, digits);
     gl.uniform1i(U.u.uT, 0);
     gl.bindVertexArray(uiBuf.vao);
