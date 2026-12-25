@@ -180,8 +180,8 @@ export function createRenderer(canvas, { calm = false } = {}) {
       } else {
         const h = t - 12, p = state.planets[e.planet];
         const k = Math.max(0, 1 - h / 28);
-        if (h < 22) sprite(fire, e.tx, e.ty, 4 + 6 * Math.min(1, h / 8), 4 + 6 * Math.min(1, h / 8), e.seed * 6, 1, h / 22, e.seed, [1, 0.6, 0.3], 1);
-        if (h < 6) sprite(glow, e.tx, e.ty, 20, 20, 0, 0, 0, 0, [1, 0.6, 0.25], 0.6 * (1 - h / 6));
+        if (h < 22) sprite(fire, e.tx, e.ty, 3 + 4 * Math.min(1, h / 8), 3 + 4 * Math.min(1, h / 8), e.seed * 6, 1, h / 22, e.seed, [1, 0.6, 0.3], 1);
+        if (h < 6) sprite(glow, e.tx, e.ty, 12, 12, 0, 0, 0, 0, [1, 0.6, 0.25], 0.6 * (1 - h / 6));
         scars[e.planet].push([(e.tx - p.x) / p.radius, (e.ty - p.y) / p.radius, k]);
       }
     }
@@ -208,12 +208,13 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const c = TEAM[b.side];
       if (t < 9) {
         const k = 1 - t / 9;
-        sprite(glow, x, y, (22 + t * 2) * big, (22 + t * 2) * big, 0, 0, 0, 0, [1, 0.62, 0.3], 1.4 * k * k);
-        sprite(glow, x, y, 44 * big * k, 1.8, seed * 6, 0, 0, 0, [1, 0.85, 0.7], 1.5 * k);
+        sprite(glow, x, y, (22 + t * 2) * big, (22 + t * 2) * big, 0, 0, 0, 0, b.side === 'blue' ? [0.3, 0.7, 1] : [1, 0.62, 0.3], 1.4 * k * k);
+        sprite(glow, x, y, 44 * big * k, 1.8, seed * 6, 0, 0, 0, b.side === 'blue' ? [0.6, 0.85, 1] : [1, 0.85, 0.7], 1.5 * k);
       }
       if (t < 44) {
         const q = t / 44, r = (8 + 15 * (1 - Math.exp(-t / 7))) * big;
         sprite(fire, x, y, r, r, seed * 6.3, 1, q, seed, c, 1);
+        if (b.side === 'blue' && t < 30) sprite(glow, x, y, r * 1.5, r * 1.5, 0, 0, 0, 0, [0.1, 0.4, 1], 0.5 * (1 - t / 30));
         if (big > 1) {
           for (let i = 0; i < 3; i++) {
             const a = hash(b.seed, 20 + i) * 6.28, d = (7 + t * 0.35), late = t - 4 - i * 4;
@@ -226,6 +227,20 @@ export function createRenderer(canvas, { calm = false } = {}) {
         sprite(fire, x, y, r, r, 0, 4, t / 26, seed, [0.6 + c[0] * 0.4, 0.55 + c[1] * 0.4, 0.5 + c[2] * 0.4], 0.55 * big);
         if (t < 16 && waves.length < 8) waves.push([x, y, r, 3.2 * big * (1 - t / 16)]);
       }
+      // the hull breaks in two, and the halves tumble away
+      if (t > 1 && t < 100) {
+        const outline = b.side === 'neutral' ? b.seed % 2 : SIDE[b.side];
+        const shrink = t < 70 ? 1 : 1 - (t - 70) / 30;
+        for (const half of [1, 2]) {
+          const go = half === 1 ? 1 : -1;
+          const a = b.angle + (hash(b.seed, 170 + half) - 0.5) * 1.6;
+          const dist = go * (half === 1 ? 5 : -6 * go) + go * (0.45 + 0.4 * hash(b.seed, 180 + half)) * 32 * (1 - Math.exp(-t / 34));
+          const spin = (hash(b.seed, 190 + half) - 0.5) * 9 * (1 - Math.exp(-t / 60));
+          put(L.ship[outline], x + Math.cos(a) * dist, y + Math.sin(a) * dist, b.angle + spin, b.bank + spin * 1.7,
+            SIDE[b.side] + 4 * half, 720 - (b.seed % 17) * 3, Math.exp(-t / 28), shrink);
+          if (t < 60 && t % 2 === 0) sprite(glow, x + Math.cos(a) * dist, y + Math.sin(a) * dist, 6, 6, 0, 0, 0, 0, DRIVE[b.side], 0.9 * Math.exp(-t / 24));
+        }
+      }
       const sparks = big > 1 ? 16 : 10;
       if (t < 36) {
         for (let i = 0; i < sparks; i++) {
@@ -235,7 +250,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
           const dist = v * 14 * (1 - Math.exp(-t / 14));
           const speed = v * Math.exp(-t / 14);
           const k = 1 - t / life;
-          sprite(fire, x + Math.cos(a) * dist, y + Math.sin(a) * dist, 1.2 + speed * 2.8, 0.9, a, 3, 0, 0, [1, 0.45 + 0.4 * k, 0.12 + 0.4 * k * k], 2.4 * k);
+          sprite(fire, x + Math.cos(a) * dist, y + Math.sin(a) * dist, 1.2 + speed * 2.8, 0.9, a, 3, 0, 0, b.side === 'blue' ? [0.25 + 0.4 * k * k, 0.6 + 0.3 * k, 1] : [1, 0.45 + 0.4 * k, 0.12 + 0.4 * k * k], 2.4 * k);
         }
       }
       for (let i = 0; i < (big > 1 ? 7 : 4); i++) {
@@ -244,7 +259,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
         const a = hash(b.seed, 110 + i) * 6.283, v = 0.5 + hash(b.seed, 120 + i) * 1.1;
         const dist = v * 28 * (1 - Math.exp(-t / 28));
         const px = x + Math.cos(a) * dist, py = y + Math.sin(a) * dist;
-        const s = 2 + hash(b.seed, 130 + i) * 2.4;
+        const s = 1.4 + hash(b.seed, 130 + i) * 1.8;
         const hull = b.side === 'blue' ? [0.45, 0.6, 0.85] : b.side === 'red' ? [0.8, 0.2, 0.08] : [0.4, 0.42, 0.48];
         sprite(fire, px, py, s, s * 0.8, a * 3 + t * (hash(b.seed, 140 + i) - 0.5) * 0.3, 5, t / life, hash(b.seed, i), hull, 1);
         if (t < 34) sprite(glow, px, py, 5, 5, 0, 0, 0, 0, [1, 0.4, 0.1], 0.8 * (1 - t / 34));
@@ -256,7 +271,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
           sprite(smoke, x + Math.cos(a) * (4 + q * 9), y + Math.sin(a) * (4 + q * 9), r, r, a + q, 2, q, hash(b.seed, 160 + i), [0.7 + c[0] * 0.3, 0.5 + c[1] * 0.3, 0.45 + c[2] * 0.3], 0.55);
         }
       }
-      if (t < 34) light(x, y, 14, 95 * big, [1, 0.55, 0.22], 1.5 * Math.exp(-t / 11));
+      if (t < 34) light(x, y, 14, 95 * big, b.side === 'blue' ? [0.2, 0.55, 1] : [1, 0.55, 0.22], 1.5 * Math.exp(-t / 11));
     }
 
     // A world changes hands: the largest thing that happens.

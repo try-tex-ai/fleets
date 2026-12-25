@@ -51,7 +51,7 @@ export function createFx() {
         if (t) t.hit = tick;
       } else if (e.type === 'died') {
         const m = ships.get(e.ship);
-        blasts.push({ x: e.x, y: e.y, vx: m?.vx ?? 0, vy: m?.vy ?? 0, side: e.side, born: tick, seed: e.ship, big: hash(e.ship, 7) < 0.22 ? 1.55 : 1 });
+        blasts.push({ x: e.x, y: e.y, vx: m?.vx ?? 0, vy: m?.vy ?? 0, side: e.side, born: tick, seed: e.ship, angle: m?.angle ?? 0, bank: m?.bank ?? 0, big: hash(e.ship, 7) < 0.22 ? 1.55 : 1 });
         ships.delete(e.ship);
       } else if (e.type === 'captured') {
         const p = state.planets[e.planet], w = worlds[e.planet];

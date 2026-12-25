@@ -121,6 +121,7 @@ void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 gl
   vec3 sp=normalize(vec3(.6,-.35,.72)); float sd=length((q-sp)*vec3(1.,1.9,1.));
   float sw=noise(vec3(atan(q.y-sp.y,q.x-sp.x)*3.+sd*18.,sd*9.,1.));
   alb=mix(alb,vec3(.66,.2,.1)+sw*.25,smoothstep(.42,.25,sd));
+  alb*=.66;
   height=.5;
  }else if(uKind<3.5){
   float h=fbm(s*3.); height=h;
@@ -209,7 +210,7 @@ void main(){
    col+=vec3(4.,2.2,.9)*split*near*(.7+.3*sin(uTick*.3+q.x*9.));
   }
   for(int i=0;i<6;i++){ vec3 s=uScars[i]; if(s.z<=0.) continue;
-   float dd=length(p/R-s.xy)*R; col+=vec3(3.5,1.4,.4)*s.z*exp(-dd*dd/26.);
+   float dd=length(p/R-s.xy)*R; col+=vec3(2.6,.9,.2)*s.z*exp(-dd*dd/14.);
   }
   // atmosphere over the disc
   vec3 air=uKind<.5?vec3(.25,.55,1.):uKind<1.5?vec3(1.,.35,.12):uKind<2.5?vec3(.95,.7,.45):uKind<3.5?vec3(.5,.8,1.):uKind<4.5?vec3(.5,.45,.5):vec3(.3,.9,.7);
@@ -266,29 +267,36 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(locatio
 layout(location=4) in vec4 iA; // x, y, heading, bank
 layout(location=5) in vec4 iB; // side, depth, hit flash, scale
 uniform vec4 uView; uniform float uEdge, uPx;
-out vec3 vN, vW, vL; flat out float vMat, vSide; out float vHit;
+out vec3 vN, vW, vL; flat out float vMat, vSide, vCut; out float vHit;
 void main(){
  float cb=cos(iA.w), sb=sin(iA.w), c=cos(iA.z), s=sin(iA.z);
- vec3 p=aPos*iB.w, n=aNor;
+ float cut=floor(iB.x/4.); vec3 p=aPos*iB.w, n=aNor;
+ if(cut>.5) p.x-=(cut<1.5?5.:-6.)*iB.w; // a broken half turns about its own middle
  p.yz=vec2(p.y*cb-p.z*sb, p.y*sb+p.z*cb); n.yz=vec2(n.y*cb-n.z*sb, n.y*sb+n.z*cb);
  vec2 out2=aOut*uEdge*clamp(uPx*1.15,.3,.95);
  p.xy+=out2;
  vec3 w=vec3(c*p.x-s*p.y, s*p.x+c*p.y, p.z);
  vN=vec3(c*n.x-s*n.y, s*n.x+c*n.y, n.z);
- w.xy+=iA.xy; vW=w; vL=aPos; vMat=aMat; vSide=iB.x; vHit=iB.z;
+ w.xy+=iA.xy; vW=w; vL=aPos; vMat=aMat; vSide=mod(iB.x,4.); vCut=cut; vHit=iB.z;
  vec2 u=(w.xy-uView.xy)/uView.zw;
  float depth=iB.y + (uEdge>0.?-7.:p.z);
  gl_Position=vec4(u.x*2.-1.,1.-u.y*2.,-depth/2000.,1);
 }`;
 
 const SHIP_FS = HEAD + LIGHTS + `
-in vec3 vN, vW, vL; flat in float vMat, vSide; in float vHit; out vec4 o;
+in vec3 vN, vW, vL; flat in float vMat, vSide, vCut; in float vHit; out vec4 o;
 uniform float uEdge, uTick;
 float line(float x, float w){float f=fwidth(x);return 1.-smoothstep(w,w+f*1.2,abs(x));}
 void main(){
  int side=int(vSide+.5), m=int(vMat+.5);
  vec3 teamA=side==0?vec3(.02,.36,1.0):side==1?vec3(1.,.20,.01):vec3(.30,.33,.40);
  vec3 glowC=side==0?vec3(.25,.85,1.):side==1?vec3(1.,.50,.08):vec3(.7,.75,.85);
+ float torn=0.;
+ if(vCut>.5){
+  float x=vL.x+sin(vL.y*2.3)*.9+sin(vL.y*5.1+1.)*.45-.5;
+  if(vCut<1.5? x<0. : x>0.) discard;
+  torn=1.-smoothstep(0.,2.6,abs(x));
+ }
  if(uEdge>0.){o=vec4(.003,.005,.012,1);return;}
  vec3 n=normalize(vN);
  vec3 base; float spec=.5, gloss=28.; vec3 emit=vec3(0);
@@ -316,7 +324,11 @@ void main(){
  float rim=pow(1.-clamp(n.z,0.,1.),2.);
  col+=teamA*rim*.35+vec3(.15,.3,.6)*rim*max(0.,dot(n.xy,vec2(.6,.7)))*.8;
  col+=base*lightsAt(vW,n)*1.3;
- col+=emit+vec3(2.5,2.2,1.8)*vHit*.6;
+ if(vCut>.5){ // wreck: charring, with the break still burning
+  col=col*(.35+.45*vHit)+(m>=3&&m<=5?vec3(0):emit*.3);
+  vec3 hot=side==0?vec3(.4,1.3,3.):vec3(3.,1.,.15);
+  col+=hot*torn*(.25+1.4*vHit);
+ }else col+=emit+vec3(2.5,2.2,1.8)*vHit*.6;
  o=vec4(col,1);
 }`;
 
@@ -360,7 +372,11 @@ void main(){
   heat=clamp(heat+(.12-vein)*1.1*heat,0.,1.);
   c=mix(c,vec3(2.1,.75,.08),smoothstep(.3,.66,heat));
   c=mix(c,vec3(3.2,2.5,1.5),smoothstep(.72,1.,heat));
-  c=mix(c,c*C*1.6,.22);
+  if(C.b>C.r){ // blue drives burn cold
+    c=mix(vec3(.03,.035,.09),vec3(.03,.22,.95),smoothstep(.02,.34,heat));
+    c=mix(c,vec3(.2,1.1,2.2),smoothstep(.3,.66,heat));
+    c=mix(c,vec3(2.2,2.8,3.3),smoothstep(.72,1.,heat));
+  }
   float a=body*(1.-smoothstep(.55,1.,t));
   res=vec4(c*a,a*(1.-heat*.75));
  }else if(type==2){ // smoke
@@ -378,10 +394,11 @@ void main(){
   float k=exp(-pow((r-.9)/w,2.))+.07*smoothstep(.55,.9,r)*step(r,.9);
   res=vec4(C*k*S*(.65+.7*n)*(1.-t)*(1.-t),0);
  }else if(type==5){ // hull fragment
-  float e=max(max(p.x*.9+p.y*.5, -p.x*.7+p.y*.8), -p.y*1.1-p.x*.1);
+  float j=noise(vec3(p*2.4+seed*50.,1.));
+  float e=max(max(p.x*.9+p.y*.5+j*.5-.2, -p.x*.7+p.y*1.3), -p.y*1.1-p.x*.1+j*.6-.3);
   float a=smoothstep(.62,.62-2.*uPx/vH.x,e);
-  float lit=.25+.95*max(0.,sin(vB.x*1.0+seed*6.+t*14.));
-  vec3 c=C*lit+vec3(3.,1.1,.2)*(1.-smoothstep(0.,.5,t))*smoothstep(.2,.6,e);
+  float lit=.12+.5*max(0.,sin(vB.x*1.0+seed*6.+t*14.));
+  vec3 c=C*lit*(.6+.8*j)+vec3(2.6,.8,.12)*(1.-smoothstep(0.,.45,t))*smoothstep(.3,.62,e);
   float f=a*(1.-smoothstep(.7,1.,t));
   res=vec4(c*f,f);
  }else if(type==6){ // drive flame, x from tail (-1) to nozzle (1)
@@ -486,7 +503,7 @@ void main(){
  else { // plain filled bar
   vec2 q=abs(p)-vH; float a=clamp(.5-max(q.x,q.y)/uPx,0.,1.); o=vec4(vC.rgb,1)*a*vC.a; return; }
  float body=clamp(.5-d/uPx,0.,1.);
- float edge=clamp(.5-(abs(d+.2)-1.7)/uPx,0.,1.);
+ float edge=clamp(.5-(abs(d+.2*s)-1.7*s)/uPx,0.,1.);
  float halo=exp(-max(d,0.)/2.5)*.55*smoothstep(8.*s,3.*s,d)*(1.-body);
  vec3 fill=vC.rgb*.14+vec3(.004,.006,.015);
  vec3 col=fill*body*.8; float a=body*.8+halo;
