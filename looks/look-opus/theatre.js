@@ -20,7 +20,7 @@ const wrap = (a) => a - TAU * Math.round(a / TAU);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x) => 1 - (1 - clamp(x)) ** 3;
 
-const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side] });
+const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side] });
 export const theatre = (state) => ({ t: 0, ships: Object.fromEntries(state.ships.map((s) => [s.id, fresh(s)])), fx: [], taken: {}, siege: {} });
 
 export function follow(th, state, events) {
@@ -48,10 +48,11 @@ export function follow(th, state, events) {
     const o = th.ships[s.id] ?? fresh(s);
     const d = wrap(s.heading - o.h) * 0.12;
     o.h = wrap(o.h + d);
+    o.burn += (clamp(1.25 - Math.abs(d) * 28) - o.burn) * 0.15; // engines ease off in a hard turn
     const lean = s.side === 'neutral' ? 0 : clamp(d * 30, -0.62, 0.62) + 0.13 * Math.sin(t * 0.021 + s.id * 2.4);
     o.roll += (lean - o.roll) * 0.07;
     o.vx = s.x - o.x; o.vy = s.y - o.y; o.x = s.x; o.y = s.y;
-    if (t % STERN === 0 && s.side !== 'neutral') { o.past.unshift(s.x, s.y, o.h); o.past.length = Math.min(o.past.length, MOST * 3); }
+    if (t % STERN === 0 && s.side !== 'neutral') { o.past.unshift(s.x, s.y, o.h, o.burn); o.past.length = Math.min(o.past.length, MOST * 4); }
     now[s.id] = o;
   }
   th.ships = now;
@@ -74,11 +75,11 @@ function trail(out, side, x, y, h, past, k) {
   const c = FIRE[side], lines = side === 0 ? [-4.85, 4.85] : [0];
   for (const off of lines) {
     let ax = x - Math.cos(h) * 11 - Math.sin(h) * off, ay = y - Math.sin(h) * 11 + Math.cos(h) * off;
-    const n = past.length / 3, wide = side === 0 ? 1.35 : 2.7;
+    const n = past.length / 4, wide = side === 0 ? 1.35 : 2.7;
     for (let i = 0; i < n; i++) {
-      const ph = past[i * 3 + 2], bx = past[i * 3] - Math.cos(ph) * 11 - Math.sin(ph) * off, by = past[i * 3 + 1] - Math.sin(ph) * 11 + Math.cos(ph) * off;
+      const ph = past[i * 4 + 2], b = past[i * 4 + 3], bx = past[i * 4] - Math.cos(ph) * 11 - Math.sin(ph) * off, by = past[i * 4 + 1] - Math.sin(ph) * 11 + Math.cos(ph) * off;
       const f0 = 1 - i / MOST, f1 = 1 - (i + 1) / MOST;
-      out.trails.add(ax, ay, bx, by, wide * (0.55 + 0.45 * f0), wide * (0.55 + 0.45 * f1), k * f0 * f0, k * f1 * f1, c[0], c[1], c[2], 0);
+      out.trails.add(ax, ay, bx, by, wide * (0.55 + 0.45 * f0), wide * (0.55 + 0.45 * f1), k * f0 * f0 * b * b, k * f1 * f1 * b * b, c[0], c[1], c[2], 0);
       ax = bx; ay = by;
     }
   }
@@ -101,7 +102,7 @@ export function stage(th, state, out) {
     const o = th.ships[s.id], side = WHO[s.side], hurt = clamp(1 - s.hp / 10);
     ships.add(s.x, s.y, o.h, o.roll, o.form, side, hurt > 0.35 ? hurt : 0, -1, 0, 0, 0, 1);
     if (side === 2) continue;
-    const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = s.planet === null ? 1.2 : 0.6;
+    const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = (s.planet === null ? 1.2 : 0.6) * (0.3 + 0.7 * o.burn);
     trail(out, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.4));
     lights.add(s.x - co * 13, s.y - si * 13, 20, 0, c[0] * 0.2, c[1] * 0.2, c[2] * 0.2, 0);
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
@@ -183,7 +184,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.05 * k);
   }
   const l = a < 4 ? 1.2 : Math.exp(-(a - 4) / 15) * (0.85 + 0.3 * hash(f.n, t));
-  if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); lights.add(cx, cy, 55 * z, 0, c[0] * l, c[1] * l, c[2] * l, 0); }
+  if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); if (a < 12) lights.add(cx, cy, 60 * z, 0, c[0] * 1.5 * (1 - a / 12), c[1] * 1.5 * (1 - a / 12), c[2] * 1.5 * (1 - a / 12), 0); }
   // Fire in four bursts, the first the largest.
   for (let i = 0; i < 5; i++) {
     const b = a - [0, 3, 6, 11, 17][i], life = [52, 42, 38, 34, 30][i];

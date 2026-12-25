@@ -87,7 +87,7 @@ function draw() {
     for (const s of state.ships) if (s.planet === p.id) c[WHO[s.side]]++;
     const foes = who === 0 ? 1 : who === 1 ? 0 : c[0] >= c[1] ? 0 : 1;
     planets.add(p.x, p.y, p.radius, KIND[p.id] ?? 5, who, took ? took.from : who, took ? t - took.t : 999, p.strength / p.maxStrength, th.siege[p.id] ?? 0, p.shield ? 1 : 0, p.id * 0.77 + 0.3, c[foes]);
-    const big = p.size === 1 ? 22 : 27;
+    const big = p.size === 1 ? 24 : 29;
     if (c[foes]) { number(c[who], p.x, p.y - big * 0.5, big * 0.86, INKS[who]); number(c[foes], p.x, p.y + big * 0.62, big * 0.86, BARS[foes].map((v) => v * 0.75 + 0.25)); } else number(c[who], p.x, p.y, big, INKS[who]);
   }
   if (whole) { // who is winning: every ship of each side, as one bar

@@ -106,12 +106,15 @@ void main(){
   o=vec4(col,clamp(dust,0.,1.)); }`;
 
 // The sky each frame: what was drawn once, a slow haze, and the battle's light in it.
-export const BACK_FS = `in vec2 uv; out vec4 o; uniform sampler2D sky,light,tile; uniform vec4 view; uniform float t;
+export const BACK_FS = `in vec2 uv; out vec4 o; uniform sampler2D sky,light,tile; uniform vec4 view; uniform float t; ${NOISE}
 void main(){ vec4 s=texture(sky,uv); vec3 l=texture(light,uv).rgb;
   vec2 p=view.xy+vec2(uv.x,1.-uv.y)*view.zw;
   float a=texture(tile,p/430.+vec2(t*.00006,-t*.00003)).b, b=texture(tile,p/170.+vec2(-t*.00011,t*.00005)).r;
   float haze=smoothstep(.35,.8,a)*(.4+b);
   l=l/(1.+l*.22);
+  vec3 bolt=vec3(0.); for(int i=0;i<3;i++){ float u=t/97.+float(i)*.37+9., n=floor(u), f=fract(u); vec2 at=vec2(h21(vec2(n,float(i)))*1280.,585.+130.*h21(vec2(n,float(i)+4.)));
+    vec2 d=(p-at)/vec2(95.,34.); bolt+=vec3(.40,.60,1.)*exp(-dot(d,d))*exp(-f*9.)*(.5+.5*sin(f*95.))*step(.35,h21(vec2(n,float(i)+8.))); }
+  l+=bolt*22.*s.a*smoothstep(520.,600.,p.y);
   o=vec4(s.rgb*(.82+.36*haze)+l*(.010+s.a*.20+haze*.10),1.); }`;
 
 const PLACE = `uniform vec4 view; vec4 place(vec2 p){ vec2 q=(p-view.xy)/view.zw; return vec4(q.x*2.-1.,1.-q.y*2.,0.,1.); }
@@ -266,7 +269,7 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     float body=1.-smoothstep(.25,1.,r+(n.b-.5)*.85+(n2-.4)*.22);
     float hole=smoothstep(a*1.25-.38,a*1.25+.1,n.r*.75+n2*.3+(1.-r)*.10); 
     float heat=body*hole*(1.-a*.70)*clamp(.18+1.35*n.b*(.55+n2),0.,1.); float cov=smoothstep(.02,.30,body*hole);
-    vec3 c=burn(heat); c=mix(c,K.rgb*(heat*heat*3.),.22);
+    vec3 c=burn(heat); c=mix(c,K.rgb*(heat*heat*2.),.22*smoothstep(.3,0.,a)*step(.5,K.r));
     vec2 u=(at-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; vec3 soot=vec3(.040,.030,.028)*(1.+l*2./(1.+l*.6));
     o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }
   else if(k<3.5){ // smoke, lit by the sun and by what burns near it
