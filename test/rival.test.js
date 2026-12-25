@@ -11,54 +11,45 @@
 // the median was 6194 ticks, 1.7 minutes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, step, result, planetsOf, shipsAt, RULES } from '../game/rules/index.js';
+import { createMatch, step, result, RULES } from '../game/rules/index.js';
 import { rival } from '../game/rival.js';
-import { playMatches } from './matches.js';
+import { playMatch, playMatches } from './matches.js';
 
-function play(seed, blue, red) {
-  const state = createMatch({ seed });
-  let spent = 0n, calls = 0;
-  while (!result(state)) {
-    const start = process.hrtime.bigint();
-    const orders = [...blue(state, 'blue'), ...red(state, 'red')];
-    spent += process.hrtime.bigint() - start;
-    calls += 2;
+// Every match the tests below need, played once, on several cores, and
+// started at once: the rival against itself on seeds 1-40, against a side
+// that does nothing, and against the attentive script (SCRIPTS in matches.js).
+const SELF = Array.from({ length: 40 }, (_, i) => ({ seed: i + 1 }));
+const IDLE = [1, 2, 3].flatMap((seed) => [{ seed, red: 'idle' }, { seed, blue: 'idle' }]);
+const ATTENTIVE = [1, 2, 3, 4].map((seed) => (seed % 2 ? { seed, red: 'attentive' } : { seed, blue: 'attentive' }));
+const JOBS = [...SELF, ...IDLE, ...ATTENTIVE];
+const played = playMatches(JOBS);
+const gamesOf = async (jobs) => {
+  const games = await played;
+  return jobs.map((job) => games[JOBS.indexOf(job)]);
+};
+const selfPlay = () => gamesOf(SELF);
+
+// These two play on this thread, so they go first, while the workers play
+// the rest.
+test('the rival leaves the state alone and gives well-formed orders', () => {
+  const state = createMatch({ seed: 9 });
+  for (let i = 0; i < 3000 && !result(state); i++) {
+    const before = JSON.stringify(state);
+    const orders = [...rival(state, 'blue'), ...rival(state, 'red')];
+    assert.equal(JSON.stringify(state), before, `tick ${state.tick}: rival changed the state`);
+    for (const o of orders) {
+      assert.ok(state.planets[o.to] && Array.isArray(o.from) && o.fraction > 0 && o.fraction <= 1, JSON.stringify(o));
+      for (const id of o.from) assert.equal(state.planets[id].owner, o.side, JSON.stringify(o));
+    }
     step(state, orders);
   }
-  return { state, result: result(state), msPerCall: Number(spent) / 1e6 / calls };
-}
+});
 
-const idle = () => [];
-
-// A greedy player that pays attention: every half second, each planet with
-// ships to spare sends nearly all of them to the cheapest planet to take,
-// counting the ships there and the distance, once it has half again as many.
-function attentive(state, side) {
-  if (state.tick % 30 !== 0) return [];
-  const enemy = side === 'blue' ? 'red' : 'blue';
-  const out = [];
-  for (const p of planetsOf(state, side)) {
-    const n = shipsAt(state, p.id, side).length;
-    if (n < 6) continue;
-    let best = null, bestCost = Infinity, bestDef = 0;
-    for (const q of state.planets) {
-      if (q.owner === side) continue;
-      const def = shipsAt(state, q.id, q.owner === 'neutral' ? 'neutral' : enemy).length;
-      const cost = def + Math.hypot(q.x - p.x, q.y - p.y) / 60 + (q.owner === 'neutral' ? 0 : 5);
-      if (cost < bestCost) [best, bestCost, bestDef] = [q, cost, def];
-    }
-    if (best && n - 2 >= bestDef * 1.5 + 4) out.push({ side, from: [p.id], to: best.id, fraction: (n - 2) / n });
-  }
-  return out;
-}
-
-// The rival against itself on seeds 1-40, played once (on several cores)
-// and shared by the tests below.
-let selfPlayed = null;
-function selfPlay() {
-  selfPlayed ??= playMatches(Array.from({ length: 40 }, (_, i) => ({ seed: i + 1 })));
-  return selfPlayed;
-}
+test('the same seed gives the same self-play match twice', async () => {
+  const b = playMatch({ seed: 5 }).state; // here
+  const a = (await selfPlay())[4].state; // and in a worker
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+});
 
 test('20 matches of the rival against itself all end, most by conquest', async () => {
   const games = await selfPlay();
@@ -94,40 +85,22 @@ test('the rival against itself: most matches take three to five minutes', async 
   assert.ok(inRange >= 24, `only ${inRange} of 40 matches took 3 to 5 minutes`);
 });
 
-test('the rival beats a side that does nothing, as either side', () => {
-  for (const seed of [1, 2, 3]) {
-    assert.equal(play(seed, rival, idle).result.winner, 'blue', `as blue, seed ${seed}`);
-    assert.equal(play(seed, idle, rival).result.winner, 'red', `as red, seed ${seed}`);
-  }
+test('the rival beats a side that does nothing, as either side', async () => {
+  const games = await gamesOf(IDLE);
+  IDLE.forEach(({ seed, red }, i) => {
+    const side = red === 'idle' ? 'blue' : 'red';
+    assert.equal(games[i].result.winner, side, `as ${side}, seed ${seed}`);
+  });
 });
 
-test('the rival is beatable: an attentive script wins on some seeds', () => {
+test('the rival is beatable: an attentive script wins on some seeds', async () => {
   const wins = [];
-  for (const seed of [1, 2, 3, 4]) {
-    const rivalSide = seed % 2 ? 'blue' : 'red';
-    const r = seed % 2 ? play(seed, rival, attentive).result : play(seed, attentive, rival).result;
+  const games = await gamesOf(ATTENTIVE);
+  ATTENTIVE.forEach(({ seed, red }, i) => {
+    const rivalSide = red === 'attentive' ? 'blue' : 'red';
+    const r = games[i].result;
     if (r.winner && r.winner !== rivalSide) wins.push(`seed ${seed} against the rival as ${rivalSide}`);
-  }
+  });
   console.log(`attentive script won: ${wins.join(', ') || 'none'}`);
   assert.ok(wins.length >= 1, 'the attentive script never beat the rival; make the rival weaker');
-});
-
-test('the same seed gives the same self-play match twice', async () => {
-  const a = (await selfPlay())[4].state; // seed 5, played once already, in a worker
-  const b = play(5, rival, rival).state;
-  assert.equal(JSON.stringify(a), JSON.stringify(b));
-});
-
-test('the rival leaves the state alone and gives well-formed orders', () => {
-  const state = createMatch({ seed: 9 });
-  for (let i = 0; i < 3000 && !result(state); i++) {
-    const before = JSON.stringify(state);
-    const orders = [...rival(state, 'blue'), ...rival(state, 'red')];
-    assert.equal(JSON.stringify(state), before, `tick ${state.tick}: rival changed the state`);
-    for (const o of orders) {
-      assert.ok(state.planets[o.to] && Array.isArray(o.from) && o.fraction > 0 && o.fraction <= 1, JSON.stringify(o));
-      for (const id of o.from) assert.equal(state.planets[id].owner, o.side, JSON.stringify(o));
-    }
-    step(state, orders);
-  }
 });
