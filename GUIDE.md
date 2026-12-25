@@ -289,7 +289,11 @@ tick `t` it happened at. In `stage`, add quads to your lists for its age. There
 too it can add light (`frame.lights.add(x, y, radius, 0, r, g, b, 0)`), a shock
 wave (`frame.waves.push([x, y, radius, strength])`) or a shake of the battle
 (`frame.shake[0] += pixels`). To move the camera, return `[x, y, width, height]`
-from `camera` in `worlds.js`: a touch ends it at once. Take chances from
+from `camera` in `worlds.js`. A touch ends a zoom for good: `camera` is not asked
+while a finger is down, and `frame.touches`, how many times the screen was
+touched or clicked since the page opened, has grown when it is asked again. A
+zoom that was going when `touches` grew is over and does not start again, so
+keep the `touches` it began at in your memory and compare. Take chances from
 `hash()` and time from `t`, never `Math.random()` or a clock. When
 `frame.reduced` is true, draw no flash: shock waves, shake and camera are
 already off.
@@ -313,6 +317,9 @@ node .github/eyes/see.mjs --touch --out /tmp/look                # a finger play
 ```
 
 The page has at most 1600x900 dots for the battle; `--query dots=full` lifts that.
+When frames keep coming late in a match it drops to fewer, and stays there until
+the page is loaded again, not only for that match. That is on purpose: a slow
+phone would else stutter again at each start.
 
 ## Pictures
 

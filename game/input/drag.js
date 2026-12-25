@@ -13,6 +13,8 @@
 //   attachDrag(canvas, {toWorld, state(), side, onSend(order), onPress(x, y, planet, event), enabled(), now?()})
 //   -> {drag, update()}: call update() every frame, so a
 //      hold still fires when the pointer does not move.
+//   state() may give nothing while there is no match yet: a press then only
+//   goes to onPress, with no planet.
 //   drag: null, or {sources: [planetIds], target: planetId|null, x, y,
 //         hold: null | {planet, time, progress, blocked}}: time is the part
 //         of HOLD_MS held so far (0..1), progress the same but 0 when blocked
@@ -100,9 +102,9 @@ export function attachDrag(canvas, { toWorld, state, side, onSend, onPress, enab
     // The planet is the one under the finger as the map is drawn now. onPress
     // may end a zoom, and from then on the finger is somewhere else on the map.
     let { x, y } = toWorld(e.clientX, e.clientY);
-    const p = planetAt(state(), x, y);
+    const s = state(), p = s ? planetAt(s, x, y) : null;
     onPress(x, y, p, e);
-    if (!enabled() || pointer !== null) return;
+    if (!s || !enabled() || pointer !== null) return;
     ({ x, y } = toWorld(e.clientX, e.clientY));
     if (p && p.owner === side) {
       pointer = e.pointerId;
