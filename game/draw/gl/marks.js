@@ -33,6 +33,9 @@ const PLATE = { blue: 'rgba(5,17,38,0.94)', red: 'rgba(38,7,6,0.94)', neutral: '
 // Ships circle up to 18 px outside a planet's edge, and a hull is 13 wide.
 export const CLEAR = RULES.laneMin + RULES.laneSpread + 8;
 const SHIELD = CLEAR + 1; // the inside of a shield, from the planet's edge
+// The middle of the ring round a planet that is pressed or sends: outside its
+// ships, and wholly outside the corners of its shield when one is up.
+export const rim = (p) => (p.shield ? (p.radius + SHIELD + 3) / Math.cos(Math.PI / 6) + 13 : p.radius + CLEAR + 5);
 const COUNT = { size: 40, h: 46, gap: 5 };
 export const FINGER = 48; // what a fingertip hides, from its middle
 
@@ -254,7 +257,7 @@ function owner(ctx, p, since, k) {
   } else {
     ctx.beginPath();
     ctx.arc(x, y, r + 3 * k, 0, TAU);
-    edged(ctx, colour, (4.2 + 4 * fresh) * k, 3 * k);
+    edged(ctx, colour, (4.2 + 2.5 * fresh) * k, 3 * k);
     if (p.owner === 'blue') {
       ctx.strokeStyle = colour;
       ctx.lineWidth = (2.6 + 2 * fresh) * k;
@@ -262,7 +265,7 @@ function owner(ctx, p, since, k) {
         if (!end) continue;
         ctx.globalAlpha = alpha;
         ctx.beginPath();
-        ctx.arc(x, y, r + 9 * k, TOP, TOP + end * TAU);
+        ctx.arc(x, y, r + (9 + 4 * fresh) * k, TOP, TOP + end * TAU);
         ctx.stroke();
       }
     } else {
@@ -397,15 +400,20 @@ function shields(ctx, state, reduced, k) {
   }
 }
 
-// Holding still on a planet: the shield closes round it, outside the finger.
-// When it cannot be raised: grey, broken, and barred.
+// A press on a planet rings it at once. Held still, the shield closes round
+// it, outside the finger. When it cannot be raised: grey, broken, and barred.
 function hold(ctx, p, { time, blocked, progress }, k) {
-  if (time < 0.2) return; // a quick tap or the start of a drag shows nothing
-  const apothem = p.radius + SHIELD + 12;
+  const refused = blocked && time >= 0.2, apothem = p.radius + SHIELD + 22;
+  if (!refused || !p.shield) ring(ctx, p);
+  if (time < 0.2) return; // a quick tap or the start of a drag: no more than that
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  shieldPath(ctx, 'blue', p.x, p.y, apothem);
+  if (refused && p.shield) {
+    // It has one: the ring round that one breaks.
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, rim(p), 0, TAU);
+  } else shieldPath(ctx, 'blue', p.x, p.y, apothem);
   if (blocked) {
     ctx.setLineDash([12, 14]);
     edged(ctx, '#c3cad6', 5 * k, 5 * k);
@@ -413,7 +421,7 @@ function hold(ctx, p, { time, blocked, progress }, k) {
     // The bars stand at both sides, where the finger is not.
     ctx.beginPath();
     for (const side of [-1, 1]) {
-      const x = p.x + side * (apothem * 1.155 + 24);
+      const x = p.x + side * ((p.shield ? rim(p) : apothem * 1.155) + 24);
       ctx.moveTo(x - 10, p.y - 10); ctx.lineTo(x + 10, p.y + 10);
       ctx.moveTo(x + 10, p.y - 10); ctx.lineTo(x - 10, p.y + 10);
     }
@@ -442,7 +450,7 @@ function aim(ctx, state, drag, t, reduced) {
   const target = drag.target === null ? null : state.planets[drag.target];
   const from = drag.sources.filter((id) => id !== drag.target).map((id) => state.planets[id]);
   const end = target ?? drag, reach = target ? Math.max(target.radius + CLEAR + 9, FINGER + 13) : FINGER + 6;
-  const rim = (p) => p.radius + CLEAR + (p.shield ? 16 : 5), move = reduced ? 0 : t * 1.5;
+  const move = reduced ? 0 : t * 1.5;
   const lines = [];
   for (const p of from) {
     const dx = end.x - p.x, dy = end.y - p.y, d = Math.hypot(dx, dy) || 1, a = rim(p) + 2, b = d - reach - 4;
@@ -464,12 +472,7 @@ function aim(ctx, state, drag, t, reduced) {
   for (const id of drag.sources) {
     const p = state.planets[id];
     if (p === target && from.length) continue;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, rim(p), 0, TAU);
-    edged(ctx, BEAM, 8, 6);
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 4;
-    ctx.stroke();
+    ring(ctx, p);
   }
   if (!target || from.length) {
     // The target's ring is in four pieces that close in on it.
@@ -520,6 +523,16 @@ function beam(ctx, long, edge, move) {
   ctx.fill();
 }
 
+// Round a planet that sends, and from the first moment round one that is pressed.
+function ring(ctx, p) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, rim(p), 0, TAU);
+  edged(ctx, BEAM, 8, 6);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
 // The number that will fly. Over a target it is solid: let go and it goes.
 function sending(ctx, state, drag, rows, n) {
   if (!n) return;
@@ -567,7 +580,7 @@ function fading(ctx, state, list, t, reduced) {
       // Taken: the new owner's ring goes out from it.
       ctx.lineWidth = 7 * (1 - f) + 1;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius + 8 + 54 * ease(f), 0, TAU);
+      ctx.arc(p.x, p.y, p.radius + 24 + 44 * ease(f), 0, TAU);
       ctx.stroke();
     }
   }
@@ -767,56 +780,84 @@ const LEVEL_LABEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' }, LEVEL_NOTE
 const levelRow = (y) => LEVELS.map((id, i) => [id, [W / 2 - 430 + i * 300, y, 260, 110]]);
 export const BUTTONS = { title: levelRow(392), end: [['again', [W / 2 - 200, 320, 400, 100]], ...levelRow(460)] };
 
-function buttons(ctx, which, ui, marked, againColour) {
+const AGAIN = { blue: COLOUR.blue, red: '#ff8a5a', neutral: COLOUR.blue }, PAD = 24;
+
+function buttons(ctx, which, ui, marked, tone) {
   for (const [id, [x, y, w, h]] of BUTTONS[which]) {
-    const level = LEVELS.indexOf(id), pressed = ui.pressed === id, colour = level < 0 ? againColour : LEVEL_COLOUR[id];
-    const pad = 24, face = sprite(ctx, `button ${id} ${colour} ${pressed} ${id === marked}`, w + 2 * pad, h + 2 * pad, (g) => {
-      g.translate(pad, pad);
-      const cut = (out) => {
-        const n = 22, a = -out, r = w + out, b = h + out;
-        g.beginPath();
-        shape(g, [[a + n, a], [r, a], [r, b - n], [r - n, b], [a, b], [a, a + n]]);
-      };
-      if (id === marked) { cut(9); g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(); }
-      cut(0);
-      g.save();
-      g.shadowColor = colour;
-      g.shadowBlur = 14 * (g.canvas.width / (w + 2 * pad));
+    ctx.drawImage(button(ctx, id, w, h, ui.pressed === id, id === marked, tone), x - PAD, y - PAD, w + 2 * PAD, h + 2 * PAD);
+  }
+}
+
+function button(ctx, id, w, h, pressed, marked, tone) {
+  const level = LEVELS.indexOf(id), colour = level < 0 ? AGAIN[tone] : LEVEL_COLOUR[id];
+  const pad = PAD;
+  return sprite(ctx, `button ${id} ${colour} ${pressed} ${marked}`, w + 2 * pad, h + 2 * pad, (g) => {
+    g.translate(pad, pad);
+    const cut = (out) => {
+      const n = 22, a = -out, r = w + out, b = h + out;
+      g.beginPath();
+      shape(g, [[a + n, a], [r, a], [r, b - n], [r - n, b], [a, b], [a, a + n]]);
+    };
+    if (marked) { cut(9); g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(); }
+    cut(0);
+    g.save();
+    g.shadowColor = colour;
+    g.shadowBlur = 14 * (g.canvas.width / (w + 2 * pad));
+    g.fillStyle = NIGHT;
+    g.fill();
+    g.restore();
+    const glass = g.createLinearGradient(0, 0, 0, h);
+    for (const [far, a] of [[0, 0.95], [0.49, 0.78], [0.51, 0.66], [1, 0.88]]) {
+      glass.addColorStop(far, pressed ? '#fff' : colour + Math.round(a * 255).toString(16));
+    }
+    g.fillStyle = glass;
+    g.fill();
+    cut(-1.5);
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 3;
+    g.stroke();
+    // As many arrows as the level is hard.
+    const small = LEVEL_NOTE[id];
+    const label = level < 0 ? 'Play again' : LEVEL_LABEL[id];
+    text(g, label, w / 2, small ? 36 : level < 0 ? h / 2 + 2 : 40, { size: 46, weight: 800, colour: NIGHT, edge: 0 });
+    if (small) text(g, small, w / 2, 82, { size: 29, colour: NIGHT, edge: 0 });
+    else if (level >= 0) {
+      g.beginPath();
+      for (let i = 0; i <= level; i++) {
+        const ax = w / 2 + (i - level / 2) * 24 - 8;
+        shape(g, [[ax, 71], [ax + 8, 71], [ax + 19, 82], [ax + 8, 93], [ax, 93], [ax + 11, 82]]);
+      }
       g.fillStyle = NIGHT;
       g.fill();
-      g.restore();
-      const glass = g.createLinearGradient(0, 0, 0, h);
-      for (const [far, a] of [[0, 0.95], [0.49, 0.78], [0.51, 0.66], [1, 0.88]]) {
-        glass.addColorStop(far, pressed ? '#fff' : colour + Math.round(a * 255).toString(16));
-      }
-      g.fillStyle = glass;
-      g.fill();
-      cut(-1.5);
-      g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.lineWidth = 3;
-      g.stroke();
-      // As many arrows as the level is hard.
-      const small = LEVEL_NOTE[id];
-      const label = level < 0 ? 'Play again' : LEVEL_LABEL[id];
-      text(g, label, w / 2, small ? 36 : level < 0 ? h / 2 + 2 : 40, { size: 46, weight: 800, colour: NIGHT, edge: 0 });
-      if (small) text(g, small, w / 2, 82, { size: 29, colour: NIGHT, edge: 0 });
-      else if (level >= 0) {
-        g.beginPath();
-        for (let i = 0; i <= level; i++) {
-          const ax = w / 2 + (i - level / 2) * 24 - 8;
-          shape(g, [[ax, 71], [ax + 8, 71], [ax + 19, 82], [ax + 8, 93], [ax, 93], [ax + 11, 82]]);
-        }
-        g.fillStyle = NIGHT;
-        g.fill();
-      }
-    });
-    ctx.drawImage(face, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
-  }
+    }
+  });
 }
 
 // --- the start and the end ---
 
+const ending = (ctx, tone) => ({
+  red: () => wordmark(ctx, 'DEFEAT', 'red', { broken: true }),
+  blue: () => wordmark(ctx, 'VICTORY', 'blue', { trail: 30 }),
+  neutral: () => wordmark(ctx, 'DRAW', 'neutral'),
+})[tone]();
+
+// Makes every word and button of both screens, with the first start screen, so
+// that none is made when a match ends. Each is really drawn, as one dot.
+let madeAt = 0;
+function makeAll(ctx) {
+  const z = ctx.getTransform().a;
+  if (z === madeAt) return;
+  madeAt = z;
+  const all = [];
+  for (const tone in AGAIN) {
+    all.push(ending(ctx, tone));
+    for (const [id, [, , w, h]] of BUTTONS.end) for (const pressed of [false, true]) for (const marked of id === 'again' ? [false] : [false, true]) all.push(button(ctx, id, w, h, pressed, marked, tone));
+  }
+  for (const c of all) ctx.drawImage(c, 0, 0, 1, 1);
+}
+
 function title(ctx, ui) {
+  makeAll(ctx);
   ctx.fillStyle = 'rgba(3,6,15,0.22)';
   ctx.fillRect(0, 0, W, H);
   band(ctx, 285, 330);
@@ -847,11 +888,10 @@ function end(ctx, { state, t, reduced }, ui) {
   }
   ctx.globalAlpha = 1;
   band(ctx, 215, 270, lost ? '14,1,3' : '3,10,26');
-  const word = lost ? wordmark(ctx, 'DEFEAT', 'red', { broken: true }) : tone === 'blue' ? wordmark(ctx, 'VICTORY', 'blue', { trail: 30 }) : wordmark(ctx, 'DRAW', 'neutral');
-  ctx.drawImage(word, 0, 24, W, 240);
+  ctx.drawImage(ending(ctx, tone), 0, 24, W, 240);
   text(ctx, tellReason(reason), W / 2, 238, { size: 32 });
   const secs = Math.round(tick / 60);
   text(ctx, `The match lasted ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.`, W / 2, 284, { size: 29, weight: 600, colour: lost ? '#ffc9b8' : '#c9e6ff' });
-  buttons(ctx, 'end', ui, ui.level, lost ? '#ff8a5a' : COLOUR.blue);
+  buttons(ctx, 'end', ui, ui.level, tone);
   text(ctx, 'Press Enter to play again.', W / 2, 610, { size: 26, weight: 600, colour: '#d5deef' });
 }

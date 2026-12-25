@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, RULES, WIDTH, HEIGHT } from '../game/rules/index.js';
 import { buttonAt } from '../game/draw/screens.js';
-import { BUTTONS, CORNERS, CLEAR, FINGER, countsAt, sendAt, sends, reaches, remember, follow, click } from '../game/draw/gl/marks.js';
+import { BUTTONS, CORNERS, CLEAR, FINGER, countsAt, sendAt, sends, reaches, rim, map, remember, follow, click } from '../game/draw/gl/marks.js';
 
 const { planets } = createMatch({ seed: 1 });
 const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
@@ -65,4 +65,39 @@ test('marks that fade are gone in the end', () => {
   assert.equal(memory.taken[1], 6);
   for (let t = 7; t < 100; t++) follow(memory, {}, [], t);
   assert.deepEqual(memory.fx, []);
+});
+
+// How many times the marks on the map draw something, with this drag.
+function drawn(state, drag) {
+  let n = 0;
+  const ctx = new Proxy({}, {
+    get: (to, name) => to[name] ?? (name === 'measureText' ? (words) => ({ width: 25 * String(words).length })
+      : name === 'createRadialGradient' ? () => ({ addColorStop() {} })
+        : () => { if (/^(stroke|fill)/.test(name)) n++; }),
+    set: (to, name, value) => { to[name] = value; return true; },
+  });
+  const frame = { state, t: 1, view: [0, 0, WIDTH, HEIGHT], screen: 'play', close: false, reduced: false };
+  map(ctx, frame, remember(state, 1), { drag });
+  return n;
+}
+
+test('a press on a planet of yours shows from the first frame, whether or not a shield can be raised', () => {
+  for (const shield of [null, { side: 'blue', until: 600 }]) for (const blocked of [false, true]) {
+    const state = createMatch({ seed: 1 });
+    state.planets[0].shield = shield;
+    for (const time of [0, 0.1, 0.19, 0.5]) {
+      const drag = { sources: [0], target: 0, x: 140, y: 360, hold: { planet: 0, time, progress: blocked ? 0 : time, blocked } };
+      assert.ok(drawn(state, drag) > drawn(state, null), `time ${time}, blocked ${blocked}, shield ${Boolean(shield)}`);
+    }
+  }
+});
+
+test('the ring round a planet that sends is clear of its ships, and of its shield', () => {
+  const half = 7; // of the ring and its dark edge
+  for (const { radius } of planets) {
+    assert.ok(rim({ radius }) - half >= radius + RULES.laneMin + RULES.laneSpread + 5);
+    // A shield's hexagon runs at CLEAR + 4 from the edge, 8 wide.
+    const corner = (radius + CLEAR + 4) / Math.cos(Math.PI / 6) + 4;
+    assert.ok(rim({ radius, shield: { side: 'blue', until: 1 } }) - half >= corner, `radius ${radius}`);
+  }
 });
