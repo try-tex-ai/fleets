@@ -60,7 +60,7 @@ void main(){
   vec3 col=vec3(.0022,.0034,.0075)+tint*dust*dust*.95;
   // Edges of the clouds that face the sun.
   float toward=fbm((p-normalize(fs)*26.)/360.*1.5+w*2.2);
-  col+=vec3(1.,.55,.26)*clamp((a-toward)*2.4,0.,1.)*veil*(.02+.22*sunward);
+  col+=vec3(1.,.55,.26)*clamp((a-toward)*2.4,0.,1.)*veil*(.012+.26*exp(-ds/170.));
   float clear=1.-dust*.75;
   col+=(stars(p,17.,.22,.42)+stars(p+400.,46.,.35,.72)+stars(p+90.,170.,.3,1.15))*clear;
   // The great ring, edge on to the light: fine arcs that cross the sky.
@@ -68,7 +68,7 @@ void main(){
   float band=smoothstep(1770.,1800.,rr)*smoothstep(2010.,1960.,rr)*(1.-.92*smoothstep(8.,0.,abs(rr-1886.)-3.));
   float groove=.35+.65*vn(vec2(rr*.32,1.))*vn(vec2(rr*.09,4.))*2.2+.22*vn(vec2(rr*1.7,9.));
   float grit=.8+.4*vn(p*1.3);
-  vec3 ringc=mix(vec3(.09,.19,.28),vec3(.27,.10,.10),side)+vec3(.34,.23,.18)*exp(-abs(fs.x)/200.)*.4;
+  vec3 ringc=mix(mix(vec3(.08,.20,.30),vec3(.29,.09,.09),side),vec3(.10,.13,.24),1.-abs(side*2.-1.))+vec3(.36,.22,.12)*exp(-ds/110.)*.6;
   float ring=band*groove*grit;
   col=mix(col,col*.35,band*.45)+ringc*ring*.085;
   dust=max(dust*.8,ring*.55);
@@ -100,7 +100,8 @@ void main(){
   float ang=atan(fs.x,-fs.y); float above=smoothstep(-3.,2.,up);
   float rays=pow(vn(vec2(ang*9.,2.)),2.)*.8+pow(vn(vec2(ang*31.,7.)),3.)*.7;
   float disc=smoothstep(12.,10.5,length(p-vec2(640.,492.)));
-  col+=above*vec3(1.,.60,.27)*(rays*exp(-ds/80.)*.17+.30*exp(-ds/34.)+.030*exp(-ds/150.));
+  vec3 dusk=mix(vec3(1.,.60,.27),vec3(.42,.26,.72),smoothstep(50.,210.,ds));
+  col+=above*(dusk*rays*exp(-ds/85.)*.17+vec3(1.,.60,.27)*.30*exp(-ds/34.)+dusk*.026*exp(-ds/150.));
   col+=above*disc*vec3(16.,11.5,7.);
   col+=vec3(1.,.68,.38)*nearer*exp(-abs(up)/2.2)*2.2;
   o=vec4(col,clamp(dust,0.,1.)); }`;
@@ -190,17 +191,17 @@ void main(){
     al=smoothstep(1.+px*.8,1.-px*.8,r); col*=al;
   }
   float out1=max(r-1.,0.); vec2 dir=q/max(r,1e-4); float facing=.45+.55*dot(dir,normalize(SUN-A.xy));
-  col+=side*exp(-out1*9.)*(1.-al)*(.22+.42*facing);
+  col+=side*exp(-out1*9.)*(1.-al)*(.22+.42*facing)*(B.x>.5&&B.x<1.5?.55:1.);
   col+=side*exp(-out1*2.4)*.07*(1.-al)*smoothstep(2.6,1.5,r);
   // Whose it is, by shape too: blue two smooth rings, red one heavy ring of
   // teeth, neutral a few dim dots. As much of it stands as the planet has strength.
   float d=r*R-R, an=atan(q.x,-q.y)/6.28318+.5, aa=dot1*.8+.12; float hold=smoothstep(.004,-.004,abs(an-.5)*2.-B.w)*step(.02,B.w);
   float done=B.z<72.?smoothstep(.5,-.1,front):1., mark=0., dim=0.;
   if(B.x<.5){ mark=smoothstep(aa,-aa,abs(d-3.2)-.85)+.75*smoothstep(aa,-aa,abs(d-6.)-.38); dim=mark; }
-  else if(B.x<1.5){ float nT=floor(R*.42); float tooth=abs(fract(an*nT)-.5)*2.; float hgt=mix(-2.,4.4,1.-tooth*1.25);
+  else if(B.x<1.5){ float nT=floor(R*.42); float tooth=abs(fract(an*nT)-.5)*2.; float hgt=mix(-2.,5.4,1.-tooth*1.1);
     mark=smoothstep(aa,-aa,abs(d-2.9)-.8)+smoothstep(aa,-aa,d-3.-hgt)*smoothstep(-aa,aa,d-3.); mark=min(mark,1.); dim=mark; }
   mark*=1.; if(B.x>1.5){ float nT=floor(R*.55); mark=smoothstep(aa,-aa,length(vec2((fract(an*nT)-.5)*6.28*(R+3.4)/nT,d-3.4))-.8)*.7; dim=mark; hold=1.; }
-  vec3 mc=B.x>1.5?vec3(.40,.44,.50):mine*(B.x<.5?1.15:.85);
+  vec3 mc=B.x>1.5?vec3(.40,.44,.50):mine*(B.x<.5?1.15:.62+.5*exp(-abs(d-2.9)*1.1));
   float m1=mark*done*hold, m2=dim*done*(1.-hold)*.16; col=col*(1.-m1*.8)+mc*(m1*1.25+m2); al=max(al,m1*.9);
   // A raised shield: a shell of plates.
   if(D.y>.01){ float s=d-20., in2=step(s,0.); vec2 hx=vec2(an*24.,(d+3.)/7.); hx.x+=.5*step(.5,fract(hx.y*.5)); vec2 e=abs(fract(hx)-.5); float seams=smoothstep(.40,.48,max(e.x,e.y));
@@ -239,16 +240,16 @@ void main(){
   float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
   vec3 plate,trim,fire;
   if(B.y<.5){ plate=vec3(.50,.62,.74); trim=vec3(.01,.17,.72); fire=vec3(.25,.75,1.); }
-  else if(B.y<1.5){ plate=vec3(.50,.050,.045); trim=vec3(.10,.070,.085); fire=vec3(1.,.22,.05); }
+  else if(B.y<1.5){ plate=vec3(.44,.060,.045); trim=vec3(.095,.080,.10); fire=vec3(1.,.22,.05); }
   else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
   vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
-  vec3 ls=normalize(vec3(normalize(SUN-at),.55)); float nl=max(dot(n,ls),0.);
-  vec3 sunc=vec3(2.3,1.75,1.2), sky=B.y<.5?vec3(.15,.23,.34):vec3(.26,.20,.22);
+  vec3 ls=normalize(vec3(normalize(SUN-at),.40)); float nl=max(dot(n,ls)*1.08-.08,0.); ao*=ao;
+  vec3 sunc=vec3(3.5,2.55,1.65), sky=B.y<.5?vec3(.10,.17,.29):vec3(.17,.13,.20);
   vec3 half1=normalize(ls+vec3(0,0,1)); float sp=pow(max(dot(n,half1),0.),30.);
   vec3 ll=normalize(vec3(clamp(ld,-2.,2.),.55)); float bl=max(dot(n,ll),0.);
   vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.05+.06))*mix(.2,1.,ao)*(B.w>-.5?.38:1.)+(sunc*sp*.30+lit*pow(bl,12.)*.15)*metal*ao;
-  float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.55,.09,.05):vec3(.05))*rim*.55;
-  col+=(fire*1.35+.03)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
+  float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.42,.10,.06):vec3(.05))*rim*.5;
+  col+=(fire*(.35+1.5*pow(n.z,3.))+vec3(1.,.8,.5)*pow(n.z,14.)*.5)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
   if(B.z>0.) { float sc=smoothstep(.70-.20*B.z,.78,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(1.9,.42,.05)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
   col+=vec3(5.,1.5,.25)*(edge*edge*D.z*1.4+D.z*D.z*.08)*step(-.5,B.w);
   float k=1.; if(B.w>-.5) k=D.w;
