@@ -10,7 +10,8 @@
 //   picture.draw(state, ui, ms);      ui: see main.js; ms: since the last frame
 //   picture.toWorld(clientX, clientY) -> {x, y} on the map as it is drawn now
 //   picture.toScreen(clientX, clientY) -> {x, y} in the screen's 1280x720
-//   picture.touched(), picture.fingers    a touch ends any zoom at once
+//   picture.touched(), picture.fingers    a finger or the mouse went down: it
+//                                     ends any zoom at once, and is counted
 //   picture.look(x, y, width)         from the next draw on, only that part
 //
 // The simple look takes over with ?look=simple, where there is no WebGL2,
@@ -46,7 +47,7 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
   }
 
   const story = simple ? null : createStory(guard);
-  let battle = null, back = false, speed = START, sizes = [], part = null, seen = WHOLE, drawn = 0;
+  let battle = null, back = false, speed = START, sizes = [], part = null, seen = WHOLE, drawn = 0, touches = 0;
   const fingers = new Set();
 
   function make() {
@@ -59,10 +60,10 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
         const drag = { sources: [0, 3], target: 8, x: 640, y: 250, hold: null }, hold = { planet: 0, time: 0.5, progress: 0.5, blocked: false };
         const over = { winner: 'red', reason: 'red took every planet and ship of blue', tick: 60 };
         if (from.t < 5) for (const [screen, dragged] of [['play', drag], ['play', { ...drag, hold }], ['play', { ...drag, hold: { ...hold, progress: 0, blocked: true } }], ['end', null], ['title', null]]) {
-          drawMarks({ ...state, over }, from, { screen, over: 0, view: WHOLE, t: from.t }, { screen, level: 'easy', pressed: null, drag: dragged }, fail);
+          drawMarks({ ...state, over }, from, { screen, over: 0, view: WHOLE, t: from.t, touches: 0 }, { screen, level: 'easy', pressed: null, drag: dragged }, fail);
           made.press(top);
         }
-        made.draw({ state, t: from.t, view: WHOLE, screen: 'play', over: 0, finger: false, close: false, reduced: false }, level, from.memory);
+        made.draw({ state, t: from.t, view: WHOLE, screen: 'play', over: 0, finger: false, touches: 0, close: false, reduced: false }, level, from.memory);
       });
       if (!still) { made.settle(); made.checkErrors(); } // standing still, the first advance does it
       battle = made;
@@ -121,7 +122,7 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
     click(x, y) { fx.click(x, y); if (story) guard('marks', () => marks.click(story.memory.marks, x, y)); },
     toWorld: (x, y) => at(x, y, seen),
     toScreen: (x, y) => at(x, y, WHOLE),
-    touched() { seen = part ?? WHOLE; },
+    touched() { touches++; seen = part ?? WHOLE; },
     look(x, y, width) { part = [x, y, width, width * H / W]; },
 
     draw(state, ui, ms = 0) {
@@ -137,8 +138,11 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
       // by half: a phone's address bar comes and goes.
       const now = wanted();
       if (!playing || now[0][0] > sizes[0][0] * 1.5) battle.resize(sizes = now);
+      // Once dropped, it stays so until the page is loaded again, not only for
+      // this match. That is on purpose: a slow phone would else stutter again
+      // at each start, until it had dropped once more.
       if (playing) speed = pace(speed, ms, sizes.length - 1);
-      const frame = { state, t: story.t, view: WHOLE, screen: ui.screen, over: ui.over, finger: fingers.size > 0, close: part !== null, reduced: reduced() };
+      const frame = { state, t: story.t, view: WHOLE, screen: ui.screen, over: ui.over, finger: fingers.size > 0, touches, close: part !== null, reduced: reduced() };
       seen = part ?? ((!frame.finger && !frame.reduced && guard('worlds', () => battle.camera(frame, story.memory))) || WHOLE);
       frame.view = seen;
       battle.draw(frame, Math.min(speed.level, sizes.length - 1), story.memory);
