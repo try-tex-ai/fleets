@@ -154,7 +154,7 @@ void main(){
     float fr=pow(1.-z,2.6); vec3 atm=mix(uAtm,own,ownK*.7);
     lit+=atm*fr*(.22+dif*1.0);
     for(int i=0;i<6;i++){ vec3 dl=vec3(uLt[i].xy-vW,6.); float att=uLt[i].z/(1.+dot(dl.xy,dl.xy)/uLt[i].w); lit+=(base+.05)*vec3(1.,.6,.28)*att*max(dot(N,normalize(dl)),0.)*.9; }
-    lit=mix(lit,lit*2.2+vec3(1.3,1.2,1.05),vD.y*.85);
+    lit=mix(lit,lit*2.+vec3(.4,.38,.34),vD.y*.7);
     float m=1.-smoothstep(1.-aa,1.+aa,r); col=lit*m; al=m;
   }
   if(uRing>.5){
@@ -172,7 +172,7 @@ void main(){
   vec2 ld=u/max(r,1e-4); float sidef=smoothstep(-.9,.7,dot(ld,L.xy))*.8+.2;
   vec3 atm=mix(uAtm*.55,own,ownK*.85);
   vec3 glow=atm*(exp(-e*10.)*.7*sidef+exp(-e*2.4)*(.05+.2*ownK));
-  glow+=vec3(1.6,1.5,1.4)*vD.y*exp(-e*3.5);
+  glow+=mix(vec3(1.),own,.5)*.8*vD.y*exp(-e*3.5);
   col+=glow*(1.-al)*smoothstep(1.,.75,length(vUv));
   float d=r*uR; float w=max(.6,px*.8); float ring=0.;
   if(shape>1.5){
@@ -221,7 +221,7 @@ const FS_FX = `${HEAD}${NOISE}${QIN}
 void main(){
   int k=int(vB.y+.5); vec2 u=vUv; float r=length(u); vec3 c=vC.rgb; float a=0.; float I=0.;
   if(k==0){ I=max(exp(-r*r*4.6)-.01,0.); I+=.35*max(exp(-r*r*40.)-.0,0.)*step(r,1.); c*=I; }
-  else if(k==1){ float d=(r-vB.z)/vB.w; I=(exp(-d*d)+.3*exp(d*.22)*step(d,0.)*smoothstep(0.,.5,r))*step(r,1.); c*=I; }
+  else if(k==1){ float d=(r-vB.z)/vB.w; I=(exp(-d*d)+.13*exp(d*.22)*step(d,0.)*smoothstep(0.,.5,r))*step(r,1.); c*=I; }
   else if(k==2){ float t=clamp(1.-u.x*u.x,0.,1.); float w=exp(-u.y*u.y*6.)-.0025; I=max(w,0.)*t*t*(.6+.4*smoothstep(-1.,1.,u.x)); c=mix(c,vec3(1.),exp(-u.y*u.y*40.)*.6)*I; }
   else if(k==3){
     float age=vB.z; float sd=vB.w;
@@ -278,7 +278,7 @@ void main(){
 const FS_TEXT = `${HEAD}${QIN}
 uniform sampler2D uT;
 void main(){
-  if(vD.z>1.5){ float a=vC.a*exp(-dot(vUv,vUv)*2.6); o=vec4(vC.rgb*a,a); return; }
+  if(vD.z>1.5){ float a=vC.a*max(exp(-dot(vUv,vUv)*3.)-.05,0.); o=vec4(vC.rgb*a,a); return; }
   if(vD.z>.5){ o=vec4(vC.rgb*vC.a,vC.a); return; }
   vec2 uv=vec2(mix(vB.z,vB.w,vUv.x*.5+.5),mix(vD.x,vD.y,vUv.y*.5+.5));
   vec4 t=texture(uT,uv); float a=max(t.r,t.g)*vC.a;
@@ -740,11 +740,11 @@ function build() {
     } else if (e.type === 'captured') {
       if (a > 100) continue;
       const f = a / 100;
-      if (a < 30) glow(B.over, e.x, e.y, e.r * (2.2 + a * 0.12), [1, 0.95, 0.85], 3.5 * (1 - a / 30) * (1 - a / 30));
+      if (a < 30) glow(B.over, e.x, e.y, e.r * (1.7 + a * 0.1), hot, 0.9 * (1 - a / 30) * (1 - a / 30));
       for (let k = 0; k < 2; k++) {
         const g = clamp01((a - k * 16) / 70);
         if (g <= 0 || g >= 1) continue;
-        ring(B.over, e.x, e.y, e.r + 6 + (130 - k * 50) * (1 - (1 - g) * (1 - g)), 1.5 + 4 * (1 - g) * (1 - g), hot, (2.4 - k) * (1 - g) * (1 - g));
+        ring(B.over, e.x, e.y, e.r + 6 + (130 - k * 50) * (1 - (1 - g) * (1 - g)), 1.5 + 4 * (1 - g) * (1 - g), hot, (1.7 - k * 0.7) * (1 - g) * (1 - g));
       }
       for (let i = 0; i < 26; i++) {
         const life = 40 + 50 * rnd(e.seed + i, 1.1);
