@@ -59,14 +59,17 @@ function sky() {
     const spine = y - 223 + x * .19 + 19 * Math.sin(x / 110);
     const band = Math.exp(-Math.abs(spine) / 54);
     const warp = cloud(x / 100, y / 85);
-    const gas = cloud(x / 62 + warp * 2.7, y / 34 + warp * 4);
+    const gas = cloud(x / 73 + warp * 3.4, y / 37 + warp * 4.5);
+    const folds = cloud(x / 44 + gas * 2.6, y / 13 + warp * 6);
+    const veil = Math.pow(clamp((folds - .39) * 1.67), 2.5) * band;
+    const seam = Math.exp(-Math.abs(spine + 22 + 23 * Math.sin(x / 49)) / 22) * veil;
     const filament = Math.pow(clamp((gas - .28) * 1.52), 2) * band;
     const dust = Math.exp(-Math.abs(spine + (warp - .5) * 110) / 11) * .48;
     const rim = Math.exp(-Math.abs(spine - 36) / 37) * warp;
     const grain = hash(x + y * 640) * 2;
-    return [5 + grain + 116 * filament * (1 - dust) + 26 * rim,
-      7 + grain + 37 * filament * (1 - dust) + 14 * rim,
-      17 + grain + 72 * filament * (1 - dust) + 45 * rim, 255];
+    return [5 + grain + 160 * filament * (1 - dust) + 24 * rim + 180 * seam,
+      7 + grain + 52 * filament * (1 - dust) + 16 * rim + 101 * seam,
+      17 + grain + 98 * filament * (1 - dust) + 48 * rim + 76 * seam, 255];
   });
   c.drawImage(nebula, 0, 0, 1280, 720);
   for (let i = 0; i < 1600; i++) {
@@ -118,10 +121,12 @@ function globe(id) {
     const incidence = -.53 * x - .65 * y + .54 * z;
     const light = .06 + .94 * Math.pow(clamp(incidence), .8);
     const air = (1 - z) ** 4 * (.14 + .86 * clamp(incidence + .24));
+    const night = clamp(-incidence * 3 + .12);
+    const cities = giant ? 0 : night * clamp((fine - .72) * 4) * clamp((ridge - .45) * 2);
     const glint = giant ? 0 : (1 - clamp(Math.hypot(x + .28, y + .36) * 2.4)) ** 4;
     return tint.map((value, channel) => value * pigment * light
       + cloudCover * light * (giant ? 45 : 105) + glint * 44
-      + air * [113, 159, 207][channel] + [7, 8, 18][channel])
+      + air * [148, 188, 222][channel] + cities * [140, 99, 53][channel] + [7, 8, 18][channel])
       .concat(clamp((1 - Math.sqrt(rr)) * size / 2) * 255);
   });
 }
@@ -227,6 +232,13 @@ function orbit(c, p) {
     const a = i * TAU / parts - Math.PI / 4;
     c.beginPath();
     c.arc(0, 0, r + 11, a, a + TAU / parts * .53);
+    c.stroke();
+  }
+  if (p.strength < p.maxStrength) {
+    c.strokeStyle = `rgba(${rgb},.88)`;
+    c.lineWidth = 2.15;
+    c.beginPath();
+    c.arc(0, 0, r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.strength / p.maxStrength));
     c.stroke();
   }
   c.restore();
@@ -340,7 +352,7 @@ function fire(c, e, age, planets) {
 
   const capture = e.type === 'captured';
   const p = capture ? planets[e.planet] : e;
-  const life = capture ? 110 : 69;
+  const life = capture ? 110 : 88;
   if (age >= life) return;
   const t = age / life, kick = 1 - Math.exp(-age / 13);
   const { light, rgb } = colors[capture ? e.to : e.side];
@@ -364,15 +376,32 @@ function fire(c, e, age, planets) {
   disc(c, p.x, p.y, Math.max(.1, (capture ? p.radius : 1) + scale * (kick + t * .44)));
   c.stroke();
 
+  if (capture) {
+    const crown = Math.exp(-age / 26);
+    const halo = c.createRadialGradient(p.x, p.y, p.radius * .54, p.x, p.y, p.radius * 1.47);
+    halo.addColorStop(0, `rgba(${rgb},0)`);
+    halo.addColorStop(.44, `rgba(${rgb},${crown * .16})`);
+    halo.addColorStop(.51, `rgba(${rgb},${crown * .73})`);
+    halo.addColorStop(.65, `rgba(${rgb},${crown * .17})`);
+    halo.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = halo;
+    disc(c, p.x, p.y, p.radius * 1.47);
+    c.fill();
+    c.strokeStyle = `rgba(${rgb},${crown * .6})`;
+    c.lineWidth = 1;
+    disc(c, p.x, p.y, p.radius + scale * (.22 + kick * .56));
+    c.stroke();
+  }
+
   const seed = (e.ship ?? e.planet) * 63;
   for (let i = 0; i < (capture ? 64 : 17); i++) {
     const k = seed + i * 10;
     const a = hash(k) * TAU;
     const speed = .25 + hash(k + 1) * 1.1;
-    const distance = scale * speed * (kick * .54 + t * 1.1);
+    const distance = scale * speed * (kick * .54 + t * 1.5);
     const x = p.x + Math.cos(a) * distance, y = p.y + Math.sin(a) * distance;
     const length = (.7 + hash(k + 2) * 4.8) * (capture ? 2 : 1) * (1 - t);
-    c.globalAlpha = (1 - t) ** (1 + hash(k + 3) * 2);
+    c.globalAlpha = (1 - t) ** (.8 + hash(k + 3) * 1.6);
     c.beginPath();
     c.moveTo(x, y);
     c.lineTo(x - Math.cos(a) * length, y - Math.sin(a) * length);
@@ -384,7 +413,7 @@ function fire(c, e, age, planets) {
       c.save();
       c.translate(x, y);
       c.rotate(spin);
-      polygon(c, [[-1.9,-.55],[.9,-.95],[1.9,.55],[-.6,.9]], light);
+      polygon(c, [[-2.4,-.6],[.9,-1.05],[2.6,.55],[-.7,.9]], light);
       c.restore();
     }
   }
