@@ -141,6 +141,7 @@ if (lookParam) {
 }
 
 let targets = null;
+let quality = 1;          // size of the drawn picture beside the canvas; lowered if frames come late
 let skyDirty = true;      // the sky does not change from frame to frame: it is drawn once per view
 function allocate() {
   if (targets) {
@@ -148,7 +149,7 @@ function allocate() {
     gl.deleteTexture(targets.sky.tex); gl.deleteFramebuffer(targets.sky.fbo);
     for (const t of targets.bloom) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
   }
-  const w = canvas.width, h = canvas.height;
+  const w = Math.max(1, Math.round(canvas.width * quality)), h = Math.max(1, Math.round(canvas.height * quality));
   targets = {
     scene: createTarget(gl, w, h, hdr),
     sky: createTarget(gl, w, h, hdr),
@@ -174,7 +175,7 @@ function use(prog) {
   gl.useProgram(prog.p);
   if (prog.u.u_cam) gl.uniform4f(prog.u.u_cam, cam.x, cam.y, cam.w, cam.h);
   if (prog.u.u_tick) gl.uniform1f(prog.u.u_tick, play.now);
-  if (prog.u.u_px) gl.uniform1f(prog.u.u_px, (cam.w * 2) / canvas.width);
+  if (prog.u.u_px) gl.uniform1f(prog.u.u_px, (cam.w * 2) / (targets ? targets.scene.w : canvas.width));
   if (prog.u.u_noise) gl.uniform1i(prog.u.u_noise, 0);
 }
 
@@ -291,19 +292,19 @@ function assemble() {
     const age = now - s.b;
     const col = SIDE[s.side];
     const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy) || 1;
-    const head = Math.min(dist, ((age + 0.5) / s.T) * dist), tail = Math.max(0, head - 17);
+    const head = Math.min(dist, ((age + 0.5) / s.T) * dist), tail = Math.max(0, head - 21);
     if (tail < dist && age >= 0) {
       const hx = s.x + (dx / dist) * head, hy = s.y + (dy / dist) * head;
-      streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, hx, hy, col, 2.2, 3.2, 0);
-      glow(hx, hy, 5, col, 2.6, 0.7);
+      streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, hx, hy, col, 1.6, 1.15, 0);
+      glow(hx, hy, 2.4, col, 1.8, 0.8);
     }
-    if (age < 5) glow(s.x, s.y, 8, col, 2.4 * Math.exp(-age / 1.6), 0.8);
+    if (age < 5) glow(s.x, s.y, 6, col, 2.0 * Math.exp(-age / 1.6), 0.8);
   }
   for (const h of fx.hits) {
     const age = now - h.b;
     if (age < 0) continue;
     const col = SIDE[h.side];
-    glow(h.x, h.y, 9, col, 3.2 * Math.exp(-age / 2.2), 0.6);
+    glow(h.x, h.y, 8, col, 2.6 * Math.exp(-age / 2.2), 0.6);
     for (let k = 0; k < 3; k++) {
       const a = fr(h.seed + k * 3.1) * 6.2832, v = 12 + 20 * fr(h.seed + k * 5.7), t = age / 60, t0 = Math.max(0, t - 0.035);
       streak(h.x + Math.cos(a) * v * t0, h.y + Math.sin(a) * v * t0, h.x + Math.cos(a) * v * t, h.y + Math.sin(a) * v * t, col, 1.3 * Math.exp(-age / 3.5), 1.0, 1);
@@ -546,14 +547,20 @@ if (stepMode) {
     warm();
     window.fleets = api();
     window.addEventListener('resize', () => draw());
-    let last = null, acc = 0;
+    let last = null, acc = 0, late = 0, frames = 0;
     const frame = (time) => {
       if (last !== null) acc += Math.min(0.1, (time - last) / 1000);
+      // a phone that cannot keep up gets a smaller picture to draw, never a smaller canvas
+      if (last !== null && ++frames >= 45) {
+        const mean = (time - (frame.mark ?? time)) / frames;
+        frame.mark = time; frames = 0;
+        if (mean > 30 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); allocate(); }
+      }
       last = time;
       let n = 0;
       while (acc >= TICK && n < 5) { play.tick(); acc -= TICK; n++; }
       if (n === 5) acc = 0;
-      if (play.now >= to) { play.restore(again); acc = 0; }
+      if (play.now >= to) { play.restore(again); acc = 0; frame.mark = time; frames = 0; }
       window.fleets.tick = play.now;
       draw();
       requestAnimationFrame(frame);

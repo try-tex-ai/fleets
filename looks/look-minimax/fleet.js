@@ -152,8 +152,8 @@ void main() {
     }
     if (v_a.w > 1.5) {
       float g = dot(alb, vec3(0.3, 0.5, 0.2));
-      alb = mix(vec3(g), vec3(0.62, 0.64, 0.68), 0.45);
-      emi *= 0.55;
+      alb = mix(vec3(g), vec3(0.40, 0.42, 0.46), 0.5);   // nobody's ships: quieter than either side's
+      emi *= 0.4;
     }
     // hurt ships: scorched plates and embers
     float dmg = 1.0 - v_b.x;
@@ -224,7 +224,7 @@ precision highp float;
 in vec2 v_u; in vec4 v_col; in float v_k;
 out vec4 o;
 void main() {
-  float taper = v_k < 0.5 ? smoothstep(0.0, 0.9, v_u.x) : sin(v_u.x * 3.14159265);
+  float taper = v_k < 0.5 ? v_u.x * v_u.x : sin(v_u.x * 3.14159265);   // a bolt thins out behind it
   float prof = exp(-v_u.y * v_u.y * 4.5), core = exp(-v_u.y * v_u.y * 26.0);
   o = vec4((v_col.rgb * prof * 1.5 + vec3(1.0, 0.97, 0.92) * core * 1.7) * taper * v_col.a, 0.0);
 }`;
