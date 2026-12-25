@@ -4,6 +4,7 @@ import {
   SHOT_VERTEX, SHOT_FRAGMENT, EXPLOSION_VERTEX, EXPLOSION_FRAGMENT,
   BLOOM_FRAGMENT, COMPOSITE_FRAGMENT,
 } from './shaders.js';
+import { glyphText, glyphWidth } from './glyphs.js';
 
 const TAU = Math.PI * 2;
 const SIDE = { neutral: 0, blue: 1, red: 2 };
@@ -99,10 +100,9 @@ export class Renderer {
       explosion: this.makeObject(this.programs.explosion, [4, 4]),
     };
     this.overlay = document.createElement('canvas');
+    this.overlay.className = 'hud';
+    document.body.appendChild(this.overlay);
     this.ctx = this.overlay.getContext('2d');
-    this.overlayTexture = this.makeTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
   }
@@ -174,13 +174,10 @@ export class Renderer {
     this.freeTarget(this.bloomB);
     this.scene = this.makeTarget(width, height);
     this.background = this.makeTarget(width, height);
-    const bloomWidth = Math.min(640, Math.max(1, Math.round(width / 2)));
-    const bloomHeight = Math.min(360, Math.max(1, Math.round(height / 2)));
+    const bloomWidth = Math.min(384, Math.max(1, Math.round(width / 3)));
+    const bloomHeight = Math.min(216, Math.max(1, Math.round(height / 3)));
     this.bloomA = this.makeTarget(bloomWidth, bloomHeight);
     this.bloomB = this.makeTarget(bloomWidth, bloomHeight);
-    const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     this.backgroundDirty = true;
   }
 
@@ -247,14 +244,9 @@ export class Renderer {
       const lines = attacker ? [{ value: own, colour: '#f4fbff', y: -14 }, { value: attackerCount, colour: COLOUR[attacker], y: 15 }] : [{ value: own, colour: '#f4fbff', y: 0 }];
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '800 26px Arial, sans-serif';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(2, 5, 13, 0.94)';
       for (const line of lines) {
-        ctx.strokeText(String(line.value), planet.x, planet.y + line.y);
-        ctx.fillStyle = line.colour;
-        ctx.fillText(String(line.value), planet.x, planet.y + line.y);
+        glyphText(ctx, line.value, planet.x, planet.y + line.y, 26, line.colour);
       }
       if (planet.owner !== 'neutral') {
         const capacity = 15 * planet.size;
@@ -288,12 +280,11 @@ export class Renderer {
       const planet = state.planets[event.planet];
       const fade = Math.min(1, age / 10) * Math.min(1, (100 - age) / 25);
       ctx.globalAlpha = fade;
-      ctx.font = '800 26px Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const y = planet.y - planet.radius - 34;
       const text = 'WORLD TAKEN';
-      const width = ctx.measureText(text).width + 30;
+      const width = glyphWidth(text, 26) + 30;
       ctx.save();
       ctx.translate(planet.x, y);
       ctx.scale(1 / scale, 1 / scale);
@@ -303,18 +294,12 @@ export class Renderer {
       ctx.strokeStyle = COLOUR[event.to];
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#f5fbff';
-      ctx.fillText(text, 0, 1);
+      glyphText(ctx, text, 0, 0, 26, '#f5fbff');
       ctx.restore();
       ctx.globalAlpha = 1;
     }
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
     if (this.view[2] === 1280) this.drawCornerCounts(ctx, state);
-    const gl = this.gl;
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.overlay);
   }
 
   drawCornerCounts(ctx, state) {
@@ -342,30 +327,20 @@ export class Renderer {
       ctx.textAlign = align;
       ctx.textBaseline = 'middle';
       const textX = side === 'blue' ? x + 65 : x + width - 65;
-      ctx.font = '700 26px Arial, sans-serif';
-      ctx.fillStyle = COLOUR[side];
-      ctx.fillText(side === 'blue' ? 'YOU' : 'RIVAL', textX, y + 27);
-      ctx.font = '800 38px Arial, sans-serif';
-      ctx.fillStyle = '#f3f9ff';
-      ctx.fillText(String(ships), textX, y + 61);
-      const numberWidth = ctx.measureText(String(ships)).width;
-      ctx.font = '700 26px Arial, sans-serif';
-      ctx.fillStyle = '#a7b7cb';
+      glyphText(ctx, side === 'blue' ? 'YOU' : 'RIVAL', textX, y + 27, 26, COLOUR[side], align);
+      glyphText(ctx, ships, textX, y + 61, 38, '#f3f9ff', align);
+      const numberWidth = glyphWidth(ships, 38);
       const worldX = side === 'blue' ? textX + numberWidth + 18 : textX - numberWidth - 18;
-      ctx.fillText(`${worlds}W`, worldX, y + 64);
+      glyphText(ctx, `${worlds}W`, worldX, y + 64, 26, '#a7b7cb', align);
       ctx.restore();
     };
     panel('blue', 24, 'left');
     panel('red', 984, 'right');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 26px Arial, sans-serif';
-    ctx.fillStyle = 'rgba(195, 215, 235, 0.70)';
-    ctx.fillText('F L E E T S', 640, 40);
+    glyphText(ctx, 'F L E E T S', 640, 40, 26, 'rgba(195, 215, 235, 0.70)');
     if (state.over) {
-      ctx.font = '800 30px Arial, sans-serif';
-      ctx.fillStyle = state.over.winner === 'blue' ? COLOUR.blue : COLOUR.red;
-      ctx.fillText(`${state.over.winner?.toUpperCase() || 'NO SIDE'} HOLDS THE SECTOR`, 640, 675);
+      glyphText(ctx, `${state.over.winner || 'NO SIDE'} HOLDS THE SECTOR`, 640, 675, 30, state.over.winner === 'blue' ? COLOUR.blue : COLOUR.red);
     }
   }
 
@@ -453,11 +428,8 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.scene.texture);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.bloomB.texture);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
     gl.uniform1i(gl.getUniformLocation(this.programs.composite, 'uScene'), 0);
     gl.uniform1i(gl.getUniformLocation(this.programs.composite, 'uBloom'), 1);
-    gl.uniform1i(gl.getUniformLocation(this.programs.composite, 'uOverlay'), 2);
     gl.bindVertexArray(this.fullVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

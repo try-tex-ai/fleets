@@ -470,7 +470,6 @@ in vec2 vUv;
 out vec4 outColour;
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
-uniform sampler2D uOverlay;
 ${NOISE}
 void main() {
   vec3 scene = texture(uScene, vUv).rgb;
@@ -480,7 +479,5 @@ void main() {
   colour = pow(max(colour, 0.0), vec3(0.94));
   vec2 p = vUv - 0.5;
   colour *= 1.0 - dot(p, p) * 0.24;
-  vec4 ui = texture(uOverlay, vUv);
-  colour = mix(colour, ui.rgb, ui.a);
   outColour = vec4(colour, 1.0);
 }`;
