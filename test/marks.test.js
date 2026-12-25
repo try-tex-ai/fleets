@@ -1,0 +1,68 @@
+// Where the marks go (game/draw/gl/marks.js): the counts clear of the ships
+// that circle, the corners and each other, and the number that will fly never
+// under the finger. What they look like is judged from the pictures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch, RULES, WIDTH, HEIGHT } from '../game/rules/index.js';
+import { buttonAt } from '../game/draw/screens.js';
+import { BUTTONS, CORNERS, CLEAR, FINGER, countsAt, sendAt, sends, reaches, remember, follow, click } from '../game/draw/gl/marks.js';
+
+const { planets } = createMatch({ seed: 1 });
+const apart = (a, b) => a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+const inside = ([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT;
+// As wide as one count, and two and three counts of two digits.
+const WIDTHS = [58, 175, 265];
+
+test('counts stand clear of the ships that circle any planet, the corners and each other', () => {
+  assert.ok(CLEAR >= RULES.laneMin + RULES.laneSpread + 6.5, 'half a hull outside the last lane');
+  for (const w of WIDTHS) {
+    const rows = planets.map((p) => countsAt(p, planets, w));
+    rows.forEach((row, i) => {
+      assert.ok(inside(row), `planet ${i}, ${w} wide: on the map`);
+      for (const p of planets) assert.ok(!reaches(row, p.x, p.y, p.radius + CLEAR), `planet ${i}, ${w} wide: clear of planet ${p.id}`);
+      for (const c of CORNERS) assert.ok(apart(row, c), `planet ${i}, ${w} wide: clear of the corners`);
+      rows.forEach((other, j) => assert.ok(i === j || apart(row, other), `planets ${i} and ${j}, ${w} wide`));
+      assert.ok(row[0] <= planets[i].x && row[0] + w >= planets[i].x, `planet ${i}, ${w} wide: still over its own planet`);
+    });
+  }
+});
+
+test('the number that will fly shows outside the finger, on the map, over no count', () => {
+  const rows = planets.map((p) => countsAt(p, planets, 58)), w = 125, h = 52;
+  const check = (drag, target) => {
+    const at = sendAt(drag, target, rows, planets, w, h), said = JSON.stringify({ drag, at });
+    assert.ok(inside(at), `on the map: ${said}`);
+    assert.ok(!reaches(at, drag.x, drag.y, FINGER), `not under the finger: ${said}`);
+    for (const b of [...rows, ...CORNERS]) assert.ok(apart(at, b), `over no count or corner: ${said}`);
+  };
+  for (const p of planets) for (const [dx, dy] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) {
+    if (p.id !== 0) check({ sources: [0], target: p.id, x: p.x + dx, y: p.y + dy }, p);
+  }
+  for (let x = 20; x < WIDTH; x += 60) for (let y = 20; y < HEIGHT; y += 50) check({ sources: [0], target: null, x, y }, null);
+});
+
+test('the number is what the rules will send: half of each, one at least, none from the target', () => {
+  const state = createMatch({ seed: 1 });
+  for (const id of [2, 3]) state.planets[id].owner = 'blue';
+  const blue = [13, 0, 1, 0, 0, 0, 0, 0, 0];
+  assert.equal(sends(state, { sources: [0, 2, 3], target: 8 }, blue), 7);
+  assert.equal(sends(state, { sources: [0, 2], target: 0 }, blue), 1);
+  assert.equal(sends(state, { sources: [0], target: null }, blue), 6);
+});
+
+test('the buttons are drawn where a tap finds them', () => {
+  for (const screen of ['title', 'end']) for (const [id, [x, y, w, h]] of BUTTONS[screen]) {
+    for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) assert.equal(buttonAt(screen, px, py), id);
+    for (const [px, py] of [[x - 1, y], [x, y - 1], [x + w + 1, y], [x, y + h + 1]]) assert.notEqual(buttonAt(screen, px, py), id);
+  }
+});
+
+test('marks that fade are gone in the end', () => {
+  const memory = remember({}, 5);
+  click(memory, 10, 10);
+  follow(memory, {}, [{ type: 'captured', planet: 1, to: 'red' }, { type: 'launch', side: 'blue', from: 0, to: 1 }, { type: 'shieldEnd', planet: 1, side: 'blue' }, { type: 'shot' }], 6);
+  assert.equal(memory.fx.length, 4);
+  assert.equal(memory.taken[1], 6);
+  for (let t = 7; t < 100; t++) follow(memory, {}, [], t);
+  assert.deepEqual(memory.fx, []);
+});
