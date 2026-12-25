@@ -6,6 +6,34 @@
 - Round 2 (the player): the game is "fun", but eight kinds of ships would be "too chaotic to manage". Keep one kind of ship and add no upgrades. Wanted: shields, Easy/Normal/Hard, build speed shown on every planet, a clear "each drag sends half" hint, and play on a phone held sideways. Said no to: an incoming warning, pause, a slower speed, and choosing how many ships to send.
 - Never write a person's name or email in this public repo; say "the player". Every task to an agent says the same.
 
+## Decisions (round 4)
+- The picked look (`look-opus`) is the game's own drawing, in three steps at the player's word: into the game (#24), finished (#25 to #33), released.
+- `game/draw/gl/` has a file for each part, so three artists could work at once: `marks.js`, `worlds.js`, `battle.js`. `index.js` holds what each is given. Round 3's drawing stays as the simple look (`?look=simple`, no WebGL2, or a lost context).
+- The rules, the rival and the levels did not change.
+- The player tried step 1 on a phone, won on easy and said it "looks very cool", but the line while sending ships was hard to see and the numbers maybe too small. So in #26 the map dims under a thick arrow that stops short of the finger, and counts went from 28 to 40 px and stand clear of circling ships.
+- Ships launch straight across their planet in the rules. That stays; the drawing hides them behind the planet they leave (#25).
+- No zoom during a match: the player needs the whole map. The camera moves only at the start and the end, and a touch ends a zoom for good (#27, #29, #33).
+- When frames keep coming late the battle drops to fewer dots and stays there until the page is reloaded, not only for the match as `BRIEF.md` says. Kept on purpose, so that a slow phone does not stutter again at each start. The player was told.
+- `npm test`: 122 tests. #30 took its median on GitHub from 42 s to 33 s without testing less; about 84 s in the 2-core sandbox.
+- After the art director's one look at the whole, three repairs were made (#31, #32, #33). The player then wanted to move on, so the whole was not scored again.
+
+### The art director's last scores
+Of the whole of main at 6b53bc2, before the three repairs. 1 to 5.
+
+| Scene | Stop and look | Weight | Movement | One world | Read at a glance | Ships |
+| --- | --- | --- | --- | --- | --- | --- |
+| wide-battle | 4 | 4 | 4 | 5 | 5 | 4 |
+| planet-close | 5 | 4 | 4 | 5 | 5 | 4 |
+| planet-taken | 5 | 5 | 5 | 5 | 4 | 4 |
+| chain | 4 | 4 | 4 | 4 | 4 | 3 |
+| last-planet | 5 | 5 | 5 | 5 | 4 | 4 |
+| ships | 4 | 4 | 4 | 4 | - | 3 |
+| crowd | 4 | 4 | 4 | 5 | 5 | 4 |
+| start screen | 3 | - | 4 | 4 | 4 | - |
+| end screen | 3 | - | 4 | 4 | 5 | - |
+
+The repairs went after the 3s, and each passed the art director's look at its own pull request.
+
 ## Decisions (round 3)
 - BRIEF.md's Round 3 section was replaced with the player's plan (PR #18), with a person's permission.
 - Easy (#20): the rival's side builds at 40% speed (`buildRate`, a real rule of the match; a planet builds at its current owner's rate), decides every 360 ticks, no shields, leaves the player's home alone for 2 min. Chosen because at 50% the slow beginner won 1 of 8 and at 45% 5 of 8; at 40% 8 of 8. A 3-minute peace changed nothing.
