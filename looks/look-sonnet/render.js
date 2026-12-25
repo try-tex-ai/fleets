@@ -229,6 +229,20 @@ export function createRenderer(canvas, { calm = false } = {}) {
       }
     }
 
+    // Light breaking out of a world in its last moments.
+    for (const p of state.planets) {
+      const near = (1 - p.strength / p.maxStrength - 0.62) / 0.38;
+      if (near <= 0 || !state.ships.some((s) => s.planet === p.id && s.side !== p.owner)) continue;
+      for (let i = 0; i < 9; i++) {
+        if (hash(p.id, i + 300) > 0.35 + near * 0.65) continue;
+        const a = hash(p.id, i + 320) * 6.283 + tick * 0.003;
+        const len = p.radius * (0.5 + 1.1 * near * hash(p.id, i + 340)) * (0.85 + 0.15 * Math.sin(tick * 0.21 + i * 2));
+        const d = p.radius * 0.55 + len * 0.5;
+        sprite(glow, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, len * 0.75, 1.5 + 3 * near, a, 0, 0, 0, [1, 0.72, 0.4], 0.9 * near);
+      }
+      light(p.x, p.y, 20, p.radius * 3, [1, 0.5, 0.2], near);
+    }
+
     // A ship dying: white flash, fireball, ring, sparks, pieces, smoke.
     for (const b of fx.blasts) {
       const t = tick - b.born, big = b.big, seed = hash(b.seed, 1);
@@ -400,7 +414,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
       if (p.owner !== 'neutral') {
         const m = MARK[p.owner];
         for (let i = 0; i < p.size; i++) {
-          put(L.ui, p.x + (i - (p.size - 1) / 2) * 9 * unit, y + 26 * unit, 3 * unit, 3 * unit, p.owner === 'red' ? 1 : 0, 0, 0, 0, m[0], m[1], m[2], 1);
+          put(L.ui, p.x + (i - (p.size - 1) / 2) * 11 * unit, y + 26 * unit, 4 * unit, 2.2 * unit, 4, 0, 0, 0, m[0], m[1], m[2], 1);
         }
       }
     }

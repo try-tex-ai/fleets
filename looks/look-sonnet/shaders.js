@@ -480,7 +480,7 @@ void main(){
   off+=d/max(l,.01)*k*w.w;
  }
  vec2 uv=vUv-off*vec2(1,-1)/uView.zw;
- vec2 ca=(uv-.5)*dot(uv-.5,uv-.5)*.004+off*vec2(1,-1)/uView.zw*.35;
+ vec2 ca=(uv-.5)*dot(uv-.5,uv-.5)*.0015+off*vec2(1,-1)/uView.zw*.1;
  vec3 c=vec3(texture(uT,uv+ca).r,texture(uT,uv).g,texture(uT,uv-ca).b);
  c+=texture(uB,uv).rgb*.5;
  c+=uFlash*vec3(.5,.42,.35);
