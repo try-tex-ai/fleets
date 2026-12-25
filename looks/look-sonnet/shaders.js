@@ -442,12 +442,12 @@ void main(){
   float fade=(1.-t)*(1.-t);
   res=vec4((C*(edge*(.4+1.2*n)+tail)+vec3(1.,.8,.6)*edge*edge*(1.-t))*S*fade,0);
  }else{ // shield dome, hex cells
-  vec2 h=p*vH.x/7.; h.x*=1.1547; h.y+=mod(floor(h.x),2.)*.5; h=abs(fract(h)-.5);
-  float hex=smoothstep(.43,.5,max(h.x*.866+h.y*.5,h.y));
-  float rim=exp(-pow((r-.95)/.035,2.));
+  vec2 h=p*vH.x/10.; h.x*=1.1547; h.y+=mod(floor(h.x),2.)*.5; h=abs(fract(h)-.5);
+  float hex=smoothstep(.38,.5,max(h.x*.866+h.y*.5,h.y));
+  float rim=exp(-pow((r-.95)/.05,2.));
   float in_=step(r,.96);
   float sweep=.5+.5*sin(r*7.-t*60.);
-  res=vec4(C*(rim*1.6+in_*(hex*.55*r*r*r*(.5+sweep)+.12*r*r*r*r))*S,0);
+  res=vec4(C*(rim*1.9+in_*(hex*r*r*(.6+sweep)+.3*r*r*r*r))*S,0);
  }
  o=res;
 }`;

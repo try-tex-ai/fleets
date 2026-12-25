@@ -389,7 +389,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
 
   // Counts over everything: whose by shape and colour, how many in figures.
   function buildUi(state) {
-    const unit = Math.max(0.5, Math.sqrt(view[2] / 1280));
+    const unit = Math.min(1, Math.max(0.26, (view[2] / 1280) ** 0.65));
     const tag = (x, y, side, n, k = 1) => {
       k *= unit;
       const text = String(n);
