@@ -68,10 +68,16 @@ void main(){
   float band=smoothstep(1770.,1800.,rr)*smoothstep(2010.,1960.,rr)*(1.-.92*smoothstep(8.,0.,abs(rr-1886.)-3.));
   float groove=.35+.65*vn(vec2(rr*.32,1.))*vn(vec2(rr*.09,4.))*2.2+.22*vn(vec2(rr*1.7,9.));
   float grit=.8+.4*vn(p*1.3);
-  vec3 ringc=mix(vec3(.10,.17,.23),vec3(.26,.10,.09),side)+vec3(.55,.33,.17)*exp(-abs(fs.x)/300.)*.7;
+  vec3 ringc=mix(vec3(.09,.19,.28),vec3(.27,.10,.10),side)+vec3(.42,.27,.17)*exp(-abs(fs.x)/240.)*.55;
   float ring=band*groove*grit;
   col=mix(col,col*.35,band*.45)+ringc*ring*.085;
   dust=max(dust*.8,ring*.55);
+  // Rocks and ice that tumble in it, each with a side to the sun.
+  if(band>.02) for(int k=0;k<2;k++){ float cs=k==0?11.:31.; vec2 gi=floor(p/cs); for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ vec2 c=gi+vec2(x,y); float e=h21(c+float(k)*50.);
+    if(e>band*(k==0?.34:.30)*(.35+groove*.6)) continue; vec2 o1=(c+.2+.6*vec2(h21(c+2.7),h21(c+8.1)))*cs; float s=(k==0?.45:1.)+(k==0?.8:2.3)*pow(h21(c+6.6),3.);
+    vec2 v=(p-o1)*mat2(1.,.3,-.2,1.25); float an=atan(v.y,v.x); float rr2=length(v)/(s*(.8+.35*vn(vec2(an*1.6+e*90.,e*40.)))); float a1=smoothstep(1.,1.-min(.9,dot1*1.6/s),rr2);
+    if(a1<=0.) continue; vec3 n=normalize(vec3(v/s,.75)); n+=(vec3(vn(p*1.7+3.),vn(p*1.7+9.),.5)-.5)*.9; float l1=clamp(dot(normalize(n),normalize(vec3(-normalize(fs),.25))),0.,1.);
+    col=mix(col,vec3(.010,.011,.015)+(ringc*1.1+.05)*l1*(.5+1.1*exp(-ds/330.)),a1*.92); dust=mix(dust,.9,a1); } }
   // The giant below: night, storms, and a burning edge of air.
   vec2 g=p-C; float r=length(g); float up=r-R;
   float near=exp(-abs(fs.x)/360.), nearer=exp(-abs(fs.x)/110.);
@@ -122,7 +128,7 @@ export const PLANET_VS = `layout(location=0) in vec4 a; layout(location=1) in ve
 out vec2 q; flat out vec4 A,B,D; ${PLACE}
 void main(){ q=corner()*2.6; A=a;B=b;D=c; gl_Position=place(a.xy+q*a.z); }`;
 export const PLANET_FS = `in vec2 q; flat in vec4 A,B,D; out vec4 o; uniform sampler2D light,tile; uniform vec4 view; uniform float t,dot1; ${NOISE}${SUNP}
-vec3 own(float s){ return s<.5?vec3(.10,.50,1.):s<1.5?vec3(1.,.115,.085):vec3(.42,.46,.52); }
+vec3 own(float s){ return s<.5?vec3(.10,.50,1.):s<1.5?vec3(1.,.055,.04):vec3(.42,.46,.52); }
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,-s,s,c); }
 void main(){
   float r=length(q), px=dot1/A.z, R=A.z; vec2 P=A.xy+q*A.z;
@@ -229,7 +235,7 @@ void main(){
   vec2 n2=f.xy/max(f.a,.01)*2.-1.; vec3 n=vec3(sn.y*n2.x-sn.x*n2.y,sn.x*n2.x+sn.y*n2.y,sqrt(max(0.,1.-dot(n2,n2))));
   float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
   vec3 plate,trim,fire;
-  if(B.y<.5){ plate=vec3(.70,.82,.92); trim=vec3(.02,.27,.86); fire=vec3(.25,.75,1.); }
+  if(B.y<.5){ plate=vec3(.50,.62,.74); trim=vec3(.01,.17,.72); fire=vec3(.25,.75,1.); }
   else if(B.y<1.5){ plate=vec3(.50,.050,.045); trim=vec3(.10,.070,.085); fire=vec3(1.,.30,.10); }
   else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
   vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
@@ -237,7 +243,7 @@ void main(){
   vec3 sunc=vec3(2.3,1.75,1.2), sky=B.y<.5?vec3(.15,.23,.34):vec3(.26,.20,.22);
   vec3 half1=normalize(ls+vec3(0,0,1)); float sp=pow(max(dot(n,half1),0.),30.);
   vec3 ll=normalize(vec3(clamp(ld,-2.,2.),.55)); float bl=max(dot(n,ll),0.);
-  vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.05+.06))*mix(.25,1.,ao)+(sunc*sp*.30+lit*pow(bl,12.)*.15)*metal*ao;
+  vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.05+.06))*mix(.2,1.,ao)*(B.w>-.5?.38:1.)+(sunc*sp*.30+lit*pow(bl,12.)*.15)*metal*ao;
   float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.55,.09,.05):vec3(.05))*rim*.55;
   col+=(fire*1.9+.25)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
   if(B.z>0.) { float sc=smoothstep(.62-.25*B.z,.72,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(3.,.8,.12)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }

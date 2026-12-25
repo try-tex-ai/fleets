@@ -72,7 +72,9 @@ function number(n, x, y, size, c) {
 }
 const INKS = [[0.80, 0.93, 1], [1, 0.86, 0.80], [0.80, 0.82, 0.86]], BARS = [[0.16, 0.56, 1], [1, 0.2, 0.14], [0.5, 0.53, 0.58]];
 
+let drawn = false;
 function draw() {
+  drawn = true;
   resize();
   const th = play.th, state = play.state, t = th.t, dot1 = view[2] / canvas.width;
   for (const k in out) out[k].clear();
@@ -135,16 +137,21 @@ const fleets = {
   ready: false,
   get tick() { return play.th.t; },
   advance(n) { run(n); draw(); return play.th.t; },
-  look(x, y, width) { view = [x, y, width, width * H / W]; if (stepping) draw(); },
+  look(x, y, width) { view = [x, y, width, width * H / W]; },
 };
 window.fleets = fleets;
 
 // Every shader draws something once before anyone waits for it.
 for (const q of [...Object.values(out), planets, text]) { q.clear(); q.add(...new Array(12).fill(0).slice(0, q === out.lights ? 8 : 12)); q.send(); }
-resize(); into(T.scene); blend('over');
+resize();
+into(T.bloom[4]); blend('off'); // the full screen ones, on the smallest target
+P.sky.use({ view, dot1: 1 }); full();
+P.back.use({ sky: glyphs, light: glyphs, tile: tile.tex, view }); full();
+P.down.use({ src: glyphs }); full(); P.up.use({ src: glyphs }); full(); P.film.use({ scene: glyphs, bloom: glyphs, view }); full();
+blend('over');
 for (const [p, q] of [['light', out.lights], ['planet', planets], ['trail', out.trails], ['ship', out.ships], ['fx', out.fx], ['text', text]]) { P[p].use({ view, dot1: 1, light: glyphs, tile: tile.tex, face: hulls.all[0], made: hulls.all[1], glyphs }); q.draw(); }
 
-if (stepping) draw();
+if (stepping) requestAnimationFrame(() => { if (!drawn) draw(); });
 else {
   const first = Math.max(0, moment - 120), length = moment - first + lasts;
   run(first);

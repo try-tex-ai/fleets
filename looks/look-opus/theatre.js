@@ -46,9 +46,9 @@ export function follow(th, state, events) {
   const now = {};
   for (const s of state.ships) {
     const o = th.ships[s.id] ?? fresh(s);
-    const d = wrap(s.heading - o.h) * 0.085;
+    const d = wrap(s.heading - o.h) * 0.12;
     o.h = wrap(o.h + d);
-    const lean = s.side === 'neutral' ? 0 : clamp(d * 34, -0.62, 0.62) + 0.13 * Math.sin(t * 0.021 + s.id * 2.4);
+    const lean = s.side === 'neutral' ? 0 : clamp(d * 30, -0.62, 0.62) + 0.13 * Math.sin(t * 0.021 + s.id * 2.4);
     o.roll += (lean - o.roll) * 0.07;
     o.vx = s.x - o.x; o.vy = s.y - o.y; o.x = s.x; o.y = s.y;
     if (t % STERN === 0 && s.side !== 'neutral') { o.past.unshift(s.x, s.y, o.h); o.past.length = Math.min(o.past.length, MOST * 3); }
@@ -163,7 +163,7 @@ function shot(f, a, c, at, { fx, fire, lights }) {
   const b = a - land;
   if (b < 0) return;
   if (b < 8) {
-    fx.add(tx, ty, 9, 9, hash(f.n) * 3, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.4, c[2] * 0.5 + 0.2, 1.1 * (1 - b / 8));
+    fx.add(tx, ty, 9, 9, hash(f.n) * 3, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.4, c[2] * 0.5 + 0.2, 0.55 * (1 - b / 8));
     lights.add(tx, ty, 30, 0, 1.6 * (1 - b / 8), 1 * (1 - b / 8), 0.5 * (1 - b / 8), 0);
   }
   if (b < 15) for (let i = 0; i < 4; i++) {
@@ -180,7 +180,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
   // The flash, and its light on everything near.
   if (a < 13) {
     const k = (1 - a / 13) ** 2;
-    fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.5 * k);
+    fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.05 * k);
   }
   const l = a < 4 ? 1.2 : Math.exp(-(a - 4) / 15) * (0.85 + 0.3 * hash(f.n, t));
   if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); lights.add(cx, cy, 55 * z, 0, c[0] * l, c[1] * l, c[2] * l, 0); }
@@ -189,7 +189,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     const b = a - [0, 3, 6, 11, 17][i], life = [40, 34, 32, 30, 26][i];
     if (b < 0 || b >= life) continue;
     const g = hash(f.n, 20 + i) * TAU, off = i ? 5 + 7 * hash(f.n, 30 + i) : 0, r = (i ? 6 + 5 * hash(f.n, 40 + i) : 15.5) * z * (0.35 + 0.65 * ease(b / life * 1.5));
-    fire.add(cx + Math.cos(g) * off * (1 + b / 60), cy + Math.sin(g) * off * (1 + b / 60), r, r, g, BALL, b / life, hash(f.n, 50 + i), ...c, 1.35);
+    fire.add(cx + Math.cos(g) * off * (1 + b / 60), cy + Math.sin(g) * off * (1 + b / 60), r, r, g, BALL, b / life, hash(f.n, 50 + i), ...c, 1.1);
   }
   for (let i = 0; i < 3; i++) {
     const b = a - 12 - i * 7, life = 135 - i * 15;
@@ -197,12 +197,12 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     const g = hash(f.n, 60 + i) * TAU, m = 4 + b * 0.09, r = (9 + 12 * ease(b / life)) * z;
     smoke.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, r, r, g + b * 0.004, SMOKE, b / life, hash(f.n, 70 + i), 1, 1, 1, Math.min(1, b / 10) * (1 - b / life) ** 1.3 * 0.95);
   }
-  if (a < 24) fx.add(x, y, 7 + 36 * z * ease(a / 24), 7 + 36 * z * ease(a / 24), 0, RING, a / 24, hash(f.n, 3), c[0] * 0.6 + 0.4, c[1] * 0.6 + 0.35, c[2] * 0.6 + 0.25, 1.5 * (1 - a / 24) ** 1.6);
+  if (a < 20) fx.add(x, y, 9 + 38 * z * ease(a / 20), 9 + 38 * z * ease(a / 20), 0, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 0.62 * (1 - a / 20) ** 1.4);
   for (let i = 0; i < 16; i++) {
     const life = 18 + 44 * hash(f.n, 100 + i);
     if (a >= life) continue;
     const g = hash(f.n, 120 + i) * TAU, v = (12 + 46 * hash(f.n, 140 + i) ** 2) * z, m = v * ease(a / life), k = 1 - a / life;
-    fx.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, 1 + 5 * k * k, 0.65, g, SPARK, 0, 0, 1, 0.35 + 0.4 * k, 0.1 + 0.3 * k * k, 6 * k);
+    fx.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, 1 + 5 * k * k, 0.6, g, SPARK, 0, 0, 1, 0.3 + 0.35 * k, 0.05 + 0.25 * k * k, 4.5 * k * clamp(a / 8));
   }
   // The hull breaks in four. The pieces drift, turn and cool.
   for (let i = 0; i < 4; i++) {
