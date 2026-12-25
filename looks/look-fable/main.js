@@ -163,9 +163,9 @@ void main(){
     float band=smoothstep(1.34-fw,1.34+fw,rr)*(1.-smoothstep(1.98-fw,1.98+fw,rr));
     float gaps=.5+.5*sin(rr*41.)*sin(rr*17.+1.); gaps*=1.-.9*(1.-smoothstep(.0,.035,abs(rr-1.66)));
     float vis=band*(q.y>0.?1.:(1.-al));
-    float sh=1.-.9*smoothstep(1.02,.8,abs(dot(u,vec2(.77,-.64))))*step(0.,dot(u,vec2(.64,.77)));
-    vec3 rc=mix(uA,uCc,gaps)*(.5+.45*gaps)*sh*1.15;
-    float ra=vis*(.25+.6*gaps);
+    float sh=1.-.85*smoothstep(.95,.7,abs(dot(u,vec2(.77,-.64))))*step(0.,dot(u,vec2(.64,.77)));
+    vec3 rc=mix(uB,uCc,gaps)*(.75+.6*gaps)*sh*1.5;
+    float ra=vis*(.42+.5*gaps);
     col=col*(1.-ra)+rc*ra; al=1.-(1.-al)*(1.-ra*.85);
   }
   float e=max(r-1.,0.);
