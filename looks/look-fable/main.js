@@ -61,14 +61,14 @@ const VS_QUAD = `${HEAD}
 layout(location=0) in vec2 aC;
 layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec4 iC; layout(location=4) in vec4 iD;
 uniform vec4 uView;
-out vec2 vUv; out vec4 vB; out vec4 vC; out vec4 vD; out vec2 vAx;
+out vec2 vUv; out vec4 vB; out vec4 vC; out vec4 vD; out vec2 vAx; out vec2 vW;
 void main(){
   vec2 ax=iA.zw; float l=max(length(ax),1e-5); vec2 n=vec2(-ax.y,ax.x)/l;
   vec2 p=iA.xy+aC.x*ax+aC.y*iB.x*n;
-  vUv=aC; vB=iB; vC=iC; vD=iD; vAx=ax/l;
+  vUv=aC; vB=iB; vC=iC; vD=iD; vAx=ax/l; vW=p;
   vec2 c=(p-uView.xy)/uView.zw; gl_Position=vec4(c.x*2.-1.,1.-c.y*2.,0.,1.);
 }`;
-const QIN = 'in vec2 vUv; in vec4 vB; in vec4 vC; in vec4 vD; in vec2 vAx; out vec4 o;\n';
+const QIN = 'in vec2 vUv; in vec4 vB; in vec4 vC; in vec4 vD; in vec2 vAx; in vec2 vW; out vec4 o; uniform vec4 uLt[6];\n';
 
 const VS_FULL = `${HEAD}
 out vec2 vUv;
@@ -90,8 +90,8 @@ void main(){
   vec2 w=uView.xy+vec2(vUv.x,1.-vUv.y)*uView.zw;
   vec2 p=w/300.;
   vec2 wp=vec2(fbm2(p+1.3),fbm2(p+7.1));
-  float a=fbm2(p*.9+wp*1.9); a=pow(smoothstep(.3,.82,a),1.6);
-  float b=fbm2(p*2.3-wp*1.4+20.); b=pow(1.-abs(2.*b-1.),5.)*smoothstep(.2,.7,fbm2(p*.6+50.));
+  float a=fbm2(p*.9+wp*1.9); a=a*.8+.2*fbm2(p*7.+wp*3.); a=pow(smoothstep(.34,.82,a),1.9);
+  float b=fbm2(p*2.3-wp*1.4+20.)*.82+.18*fbm2(p*11.+wp*4.+9.); b=pow(1.-abs(2.*b-1.),5.)*smoothstep(.2,.7,fbm2(p*.6+50.));
   float dust=smoothstep(.48,.72,fbm2(p*1.5+wp*1.2+40.));
   float s=stars(w,7.,.22,0.)+stars(w,19.,.36,11.)+stars(w,53.,.6,23.);
   o=vec4(a,b,clamp(s,0.,1.),dust);
@@ -104,10 +104,10 @@ void main(){
   vec4 b=texture(uT,vUv); vec2 w=uView.xy+vec2(vUv.x,1.-vUv.y)*uView.zw;
   vec3 tint=vec3(0.);
   for(int i=0;i<9;i++){ vec2 d=w-uPl[i].xy; tint+=uPc[i]*exp(-dot(d,d)/(2.*170.*170.)); }
-  vec3 col=vec3(.010,.013,.030);
-  col+=b.r*(vec3(.085,.06,.19)+tint*.42)+b.g*(vec3(.05,.15,.2)+tint*.5);
-  col+=tint*.022;
-  col*=1.-b.a*.6;
+  vec3 col=vec3(.007,.010,.024);
+  col+=b.r*(vec3(.06,.045,.15)+tint*.25)+b.g*(vec3(.05,.14,.2)+tint*.6);
+  col+=tint*.016;
+  col*=1.-b.a*.72;
   vec2 sd=(w-vec2(-160.,-190.))/900.; col+=vec3(1.,.8,.58)*.26*exp(-dot(sd,sd)*5.);
   col+=vec3(.86,.9,1.)*b.b*1.7;
   o=vec4(col,1.);
@@ -149,13 +149,14 @@ void main(){
     lit+=own*ownK*night*(land*.8+.2)*city*2.4;
     float fr=pow(1.-z,2.6); vec3 atm=mix(uAtm,own,ownK*.7);
     lit+=atm*fr*(.22+dif*1.0);
+    for(int i=0;i<6;i++){ vec3 dl=vec3(uLt[i].xy-vW,6.); float att=uLt[i].z/(1.+dot(dl.xy,dl.xy)/uLt[i].w); lit+=(base+.05)*vec3(1.,.6,.28)*att*max(dot(N,normalize(dl)),0.)*.9; }
     lit=mix(lit,vec3(3.),vD.y);
     float m=1.-smoothstep(1.-aa,1.+aa,r); col=lit*m; al=m;
   }
   float e=max(r-1.,0.);
   vec2 ld=u/max(r,1e-4); float sidef=smoothstep(-.9,.7,dot(ld,L.xy))*.8+.2;
   vec3 atm=mix(uAtm*.55,own,ownK*.85);
-  vec3 glow=atm*(exp(-e*10.)*.95*sidef+exp(-e*2.4)*(.05+.2*ownK));
+  vec3 glow=atm*(exp(-e*10.)*.7*sidef+exp(-e*2.4)*(.05+.2*ownK));
   glow+=vec3(3.)*vD.y*exp(-e*3.);
   col+=glow*(1.-al);
   float d=r*uR; float w=max(.6,px*.8); float ring=0.;
@@ -166,7 +167,7 @@ void main(){
   } else if(shape>.5){
     ring=line(d,uR+4.,w,px)+line(d,uR+7.5,w*.7,px)*.8;
   } else ring=line(d,uR+4.,w*.6,px)*.4;
-  col+=mix(vec3(.5,.53,.6),own,ownK)*min(ring,1.)*1.7*(1.-al);
+  col+=mix(vec3(.5,.53,.6),own,ownK)*min(ring,1.)*1.35*(1.-al);
   if(vD.x<.999){
     float t=fract(atan(u.x,-u.y)/6.2831853);
     col+=vec3(1.5)*line(d,uR+1.9,w,px)*step(t,vD.x)*(1.-al);
@@ -190,10 +191,11 @@ void main(){
   base=mix(base,vec3(dot(base,vec3(.33)))*.85,grey);
   float dif=max(dot(N,L),0.);
   vec3 Hv=normalize(L+vec3(0.,0.,1.)); float sp=pow(max(dot(N,Hv),0.),28.);
-  vec3 c=base*(vec3(.16,.18,.24)+dif*1.45)+sp*.6*vec3(1.,.96,.9);
-  c+=side*(1.-grey)*pow(1.-nz,1.5)*.3;
-  c+=mix(side,vec3(1.),.25)*d.a*3.2*(1.-grey*.75);
-  c+=vB.z*vec3(1.6,1.5,1.3)*(.35+(1.-nz));
+  vec3 c=base*(vec3(.13,.15,.21)+dif*1.08)+sp*.42*vec3(1.,.96,.9);
+  c+=side*(1.-grey)*pow(1.-nz,1.5)*.4;
+  c+=mix(side,vec3(1.),.2)*d.a*2.6*(1.-grey*.75);
+  for(int i=0;i<6;i++){ vec3 dl=vec3(uLt[i].xy-vW,9.); float att=uLt[i].z/(1.+dot(dl.xy,dl.xy)/uLt[i].w); c+=(base+.06)*vec3(1.,.6,.28)*att*max(dot(N,normalize(dl)),0.)*2.2; }
+  c+=vB.z*vec3(1.,.9,.75)*(.12+.7*(1.-nz));
   o=vec4(c*a.a,a.a);
 }`;
 
@@ -211,7 +213,7 @@ void main(){
     float d=r*(1.05+age*.25)+(n-.5)*(.55+.5*age)+(n1-.5)*.25;
     float body=clamp((1.-d)*2.2,0.,1.);
     float heat=body*pow(1.-age,1.6);
-    c=vec3(1.,.28,.05)*heat*1.6+vec3(1.,.75,.3)*pow(heat,2.5)*3.5+vec3(1.)*pow(heat,5.)*5.;
+    c=vec3(1.,.26,.04)*heat*1.5+vec3(1.,.7,.25)*pow(heat,2.5)*2.2+vec3(1.)*pow(heat,6.)*1.2;
     c=mix(c,c*vC.rgb*1.6,.25);
     a=body*smoothstep(.15,.6,age)*(1.-age)*.75*(1.-heat);
     c+=vec3(.05,.035,.03)*a;
@@ -228,7 +230,7 @@ void main(){
     float sweep=.6+.4*sin(vB.z+atan(u.y,u.x)*3.);
     I=rim*1.3+fres*(.25+cell*.7)*sweep; c*=I;
   }
-  else { float al=mix(vB.z,vB.w,u.x*.5+.5); float w=max(exp(-u.y*u.y*5.)-.0067,0.); c=mix(c,vec3(1.),exp(-u.y*u.y*30.)*.5*al)*w*al; }
+  else { float al=mix(vB.z,vB.w,u.x*.5+.5); float w=max(exp(-u.y*u.y*5.)-.0067,0.); c=mix(c,vec3(1.),exp(-u.y*u.y*30.)*.3*al)*w*al; }
   o=vec4(c*(k==3||k==4?1.:vC.a),a);
 }`;
 
@@ -402,14 +404,44 @@ const texGlyph = (() => {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  '0123456789'.split('').forEach((ch, i) => {
+  // Our own numerals, as strokes on a 4x7 grid: no font is needed.
+  const U = 9, arc = (cx, cy, r, a0, a1, ccw = false) => ['a', cx, cy, r, (a0 * Math.PI) / 180, (a1 * Math.PI) / 180, ccw];
+  const DIGITS = [
+    [['m', 2, 0], ['c', 4.3, 0, 4.3, 7, 2, 7], ['c', -0.3, 7, -0.3, 0, 2, 0]],
+    [['m', 0.9, 1.5], ['l', 2.4, 0], ['l', 2.4, 7]],
+    [['m', 0.4, 1.9], arc(2, 1.8, 1.65, 180, 35), ['l', 0.4, 7], ['l', 3.7, 7]],
+    [['m', 0.5, 0.7], arc(1.9, 1.75, 1.7, -140, 90), ['m', 1.9, 3.45], arc(1.9, 5.2, 1.8, -90, 145)],
+    [['m', 3.0, 7], ['l', 3.0, 0], ['l', 0.3, 4.9], ['l', 3.9, 4.9]],
+    [['m', 3.5, 0], ['l', 0.9, 0], ['l', 0.6, 3.2], arc(1.75, 4.9, 2.05, -125, 150)],
+    [['m', 3.1, 0.1], ['q', 0.6, 1.2, 0.3, 4.9], arc(2.05, 5.1, 1.8, 180, 540)],
+    [['m', 0.3, 0], ['l', 3.7, 0], ['l', 1.5, 7]],
+    [['m', 3.5, 1.7], arc(2, 1.7, 1.55, 0, 360), ['m', 3.85, 5.15], arc(2, 5.15, 1.85, 0, 360)],
+    [['m', 3.75, 2.0], arc(2, 1.9, 1.8, 0, 360), ['q', 3.5, 5.8, 0.9, 6.9]],
+  ];
+  const trace = (d, ox, oy) => {
+    g.beginPath();
+    for (const s of d) {
+      if (s[0] === 'm') g.moveTo(ox + s[1] * U, oy + s[2] * U);
+      else if (s[0] === 'l') g.lineTo(ox + s[1] * U, oy + s[2] * U);
+      else if (s[0] === 'q') g.quadraticCurveTo(ox + s[1] * U, oy + s[2] * U, ox + s[3] * U, oy + s[4] * U);
+      else if (s[0] === 'c') g.bezierCurveTo(ox + s[1] * U, oy + s[2] * U, ox + s[3] * U, oy + s[4] * U, ox + s[5] * U, oy + s[6] * U);
+      else g.arc(ox + s[1] * U, oy + s[2] * U, s[3] * U, s[4], s[5], s[6]);
+    }
+  };
+  g.lineCap = 'round';
+  DIGITS.forEach((d, i) => {
+    const ch = String(i);
     const x = 8 + i * (GLYPH.w + 16) + GLYPH.w / 2, y = 64;
-    g.lineWidth = 15;
+    const ox = x - 2 * U, oy = y - 3.5 * U;
+    trace(d, ox, oy);
+    g.lineWidth = 20;
     g.strokeStyle = '#0f0';
-    g.strokeText(ch, x, y + 3);
-    g.fillStyle = '#ff0';
-    g.fillText(ch, x, y + 3);
-    glyphs[ch] = { u0: (x - GLYPH.w / 2 - 7) / c.width, u1: (x + GLYPH.w / 2 + 7) / c.width, adv: Math.max(30, g.measureText(ch).width) };
+    g.stroke();
+    trace(d, ox, oy);
+    g.lineWidth = 10.5;
+    g.strokeStyle = '#ff0';
+    g.stroke();
+    glyphs[ch] = { u0: (x - GLYPH.w / 2 - 7) / c.width, u1: (x + GLYPH.w / 2 + 7) / c.width, adv: i === 1 ? 40 : 52 };
   });
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
@@ -524,6 +556,7 @@ function planetColour(id, t) {
 // ---------------------------------------------------------------- a frame
 
 const view = { x: 0, y: 0, w: WIDTH, h: HEIGHT };
+const lights = new Float32Array(24);
 let scene = null, bloom = [], bake = null, bakedFor = '';
 let fade = 1;
 
@@ -582,8 +615,8 @@ function build() {
     const flick = 0.85 + 0.3 * rnd(s.id, t);
     for (const [ex, ey, size] of ENGINES[hull]) {
       const x = s.x + c * ex - sn * ey, y = s.y + sn * ex + c * ey;
-      glow(B.under, x - c * 1.2 * size, y - sn * 1.2 * size, 5.5 * size, hot, 1.5 * burn * flick);
-      streak(B.under, x - c * 3.4 * size * burn, y - sn * 3.4 * size * burn, c, sn, 4.2 * size * burn, 1.5 * size, hot, 2.2 * burn * flick);
+      glow(B.under, x - c * 1.2 * size, y - sn * 1.2 * size, 4.5 * size, col, 0.7 * burn * flick);
+      streak(B.under, x - c * 3.4 * size * burn, y - sn * 3.4 * size * burn, c, sn, 4.2 * size * burn, 1.3 * size, hot, 1.15 * burn * flick);
       if (neutral || !tr || tr.n < 1) continue;
       // The trail: from the engine back through where the ship has been.
       let px = x, py = y, pa = 1;
@@ -597,7 +630,7 @@ function build() {
         const dx = qx - px, dy = qy - py;
         if (dx * dx + dy * dy > 0.01) {
           const wd = size * (0.9 + 0.9 * (pa + qa) * 0.5);
-          B.under.push((px + qx) / 2, (py + qy) / 2, dx / 2, dy / 2, wd, 6, pa * pa, qa * qa, col[0], col[1], col[2], 0.95 * burn * size);
+          B.under.push((px + qx) / 2, (py + qy) / 2, dx / 2, dy / 2, wd, 6, pa * pa, qa * qa, col[0], col[1], col[2], 0.7 * burn * size);
         }
         px = qx; py = qy; pa = qa;
         if (qa <= 0) break;
@@ -612,14 +645,16 @@ function build() {
     const col = SIDE[e.side], hot = HOT[e.side];
     if (e.type === 'shot') {
       if (a > 12) continue;
+      if (a < 10) streak(B.under, (e.x + e.tx) / 2, (e.y + e.ty) / 2, (e.tx - e.x) / 2, (e.ty - e.y) / 2, 1, 0.8, col, 0.9 * (1 - a / 10));
       const dx = e.tx - e.x, dy = e.ty - e.y, len = Math.hypot(dx, dy) || 1;
       const ux = dx / len, uy = dy / len;
       const fly = 5;
       if (a <= fly) {
         const f = (a + 0.5) / (fly + 0.5);
         const hx = e.x + dx * f, hy = e.y + dy * f;
-        const half = Math.min(6, len * 0.3);
-        streak(B.over, hx - ux * half * 0.8, hy - uy * half * 0.8, ux, uy, half, 1.25, hot, 5);
+        const half = Math.min(8, len * 0.36);
+        streak(B.over, hx - ux * half * 0.8, hy - uy * half * 0.8, ux, uy, half, 1.5, hot, 6);
+        glow(B.over, hx, hy, 3.5, hot, 1.6);
         if (a < 3) glow(B.over, e.x + ux * 9, e.y + uy * 9, 5 - a, hot, 2.2 * (1 - a / 3));
       } else {
         const f = (a - fly) / 7;
@@ -635,7 +670,7 @@ function build() {
       const drift = (1 - Math.exp(-a / 50)) * 50;
       const x = e.x + e.vx * drift, y = e.y + e.vy * drift;
       const sd = rnd(e.seed, 1.7);
-      if (a < 90) glow(B.under, x, y, 30 + a * 0.25, [1, 0.32, 0.08], 0.5 * (1 - a / 90) * (1 - a / 90));
+      if (a < 90) glow(B.under, x, y, 20 + a * 0.2, [1, 0.3, 0.07], 0.2 * (1 - a / 90) * (1 - a / 90));
       if (a < 44) {
         const f = a / 44;
         const rad = 6 + 17 * (1 - (1 - f) * (1 - f));
@@ -643,13 +678,13 @@ function build() {
       }
       if (a < 9) {
         const f = 1 - a / 9;
-        glow(B.over, x, y, 15 + a * 4.5, [1, 0.93, 0.78], 6.5 * f * f);
-        streak(B.over, x, y, 1, 0, 70 * f + 10, 1.5 + 2 * f, [1, 0.8, 0.55], 2.6 * f * f);
+        glow(B.over, x, y, 7 + a * 2, [1, 0.82, 0.55], 1.5 * f * f);
+        streak(B.over, x, y, 1, 0, 70 * f + 10, 1.2 + 1.6 * f, [1, 0.75, 0.5], 1.5 * f * f);
         streak(B.over, x, y, 0, 1, 18 * f + 4, 1.2, [1, 0.8, 0.55], 1.3 * f * f);
       }
       if (a < 26) {
         const f = a / 26;
-        ring(B.over, x, y, 5 + 40 * Math.sqrt(f), 1.4 + 2 * (1 - f), [hot[0] * 0.6 + 0.4, hot[1] * 0.6 + 0.4, hot[2] * 0.6 + 0.4], 1.5 * (1 - f) * (1 - f));
+        ring(B.over, x, y, 5 + 40 * Math.sqrt(f), 1.4 + 2 * (1 - f), [hot[0] * 0.75 + 0.25, hot[1] * 0.75 + 0.25, hot[2] * 0.75 + 0.25], 1.0 * (1 - f) * (1 - f));
       }
       // sparks: thrown out, slowing, cooling
       for (let i = 0; i < 12; i++) {
@@ -698,6 +733,19 @@ function build() {
     }
   }
 
+  // The brightest fires light the hulls and planets near them.
+  lights.fill(0);
+  let nl = 0;
+  const cand = [];
+  for (const e of fx) {
+    const a = t - e.born;
+    if (a < 0) continue;
+    if (e.type === 'died' && a < 34) cand.push([e.x + e.vx * a, e.y + e.vy * a, 1.5 * (1 - a / 34) ** 2, 500]);
+    else if (e.type === 'captured' && a < 40) cand.push([e.x, e.y, 2.5 * (1 - a / 40) ** 2, 6000]);
+  }
+  cand.sort((p, q) => q[2] - p[2]);
+  for (const c of cand.slice(0, 6)) lights.set(c, nl++ * 4);
+
   // Shields, and the counts over everything.
   const counts = { blue: [], red: [], neutral: [] };
   for (const side of ['blue', 'red', 'neutral']) for (let i = 0; i < state.planets.length; i++) counts[side][i] = 0;
@@ -716,8 +764,8 @@ function build() {
     for (const side of ['blue', 'red', 'neutral']) if (side !== p.owner && counts[side][p.id] > n) [other, n] = [side, counts[side][p.id]];
     const pc = planetColour(p.id, t);
     const ink = [0.94 + 0.06 * pc[0], 0.95 + 0.05 * pc[1], 0.96 + 0.04 * pc[2]];
-    number(own, p.x, other ? p.y - 13 : p.y, 27, ink);
-    if (other) number(n, p.x, p.y + 14, 25, [SIDE[other][0] * 0.75 + 0.25, SIDE[other][1] * 0.75 + 0.25, SIDE[other][2] * 0.75 + 0.25]);
+    number(own, p.x, other ? p.y - 11 : p.y, 23, ink);
+    if (other) number(n, p.x, p.y + 12, 22, [SIDE[other][0] * 0.75 + 0.25, SIDE[other][1] * 0.75 + 0.25, SIDE[other][2] * 0.75 + 0.25]);
   }
   if (whole) {
     // Who is winning: one bar, each side's ships at its end.
@@ -726,8 +774,8 @@ function build() {
     rect(bx - 2, by - 2, bw + 4, 9, [0.01, 0.015, 0.03], 0.7);
     rect(bx, by, Math.max(0, split - 1), 5, [0.36, 0.72, 1], 1);
     rect(bx + split + 1, by, Math.max(0, bw - split - 1), 5, [1, 0.5, 0.2], 1);
-    number(total.blue, bx - 12, by + 3, 26, [0.5, 0.8, 1], 1);
-    number(total.red, bx + bw + 12, by + 3, 26, [1, 0.62, 0.32], -1);
+    number(total.blue, bx - 12, by + 3, 23, [0.5, 0.8, 1], 1);
+    number(total.red, bx + bw + 12, by + 3, 23, [1, 0.62, 0.32], -1);
   }
 }
 
@@ -768,6 +816,7 @@ function draw() {
   // Planets, one draw each: each has its own ground.
   gl.useProgram(P.planet.p);
   gl.uniform4f(P.planet.u.uView, view.x, view.y, view.w, view.h);
+  gl.uniform4fv(P.planet.u.uLt, lights);
   for (const p of state.planets) {
     const wd = WORLDS[p.id % WORLDS.length], c = planetColour(p.id, t), h = holders[p.id];
     const ext = p.radius + 46;
@@ -790,6 +839,7 @@ function draw() {
 
   gl.useProgram(P.ship.p);
   gl.uniform4f(P.ship.u.uView, view.x, view.y, view.w, view.h);
+  gl.uniform4fv(P.ship.u.uLt, lights);
   bind(0, texAlb);
   bind(1, texDat);
   gl.uniform1i(P.ship.u.uAlb, 0);
@@ -809,7 +859,7 @@ function draw() {
     bind(0, src.tex);
     gl.uniform1i(P.down.u.uT, 0);
     gl.uniform2f(P.down.u.uPx, 0.5 / src.w, 0.5 / src.h);
-    gl.uniform1f(P.down.u.uCut, i === 0 ? (HDR ? 0.9 : 0.6) : 0);
+    gl.uniform1f(P.down.u.uCut, i === 0 ? (HDR ? 1.0 : 0.6) : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     src = d;
   }
@@ -838,7 +888,7 @@ function draw() {
   bind(1, bloom[0].tex);
   gl.uniform1i(P.show.u.uT, 0);
   gl.uniform1i(P.show.u.uBloom, 1);
-  gl.uniform1f(P.show.u.uGain, HDR ? 0.5 : 0.8);
+  gl.uniform1f(P.show.u.uGain, HDR ? 0.3 : 0.7);
   gl.uniform1f(P.show.u.uFade, fade);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
