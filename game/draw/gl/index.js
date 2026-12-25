@@ -148,10 +148,13 @@ export function createBattle(canvas, guard) {
         drawFrame(state, story, Math.min(drawn++, sizes.length - 1), fail);
       }
       while (drawn < sizes.length) drawFrame(state, story, drawn++, fail);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // waits until it is drawn
-      it.checkErrors();
     },
 
+    // Waits until all that was asked for is drawn.
+    settle: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)),
+
+    // Throws if WebGL refused anything since it was last asked. It waits too,
+    // so not in a match.
     checkErrors() {
       const error = gl.getError();
       if (error) throw new Error(`WebGL error 0x${error.toString(16)}`);

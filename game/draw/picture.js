@@ -46,7 +46,7 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
   }
 
   const story = simple ? null : createStory(guard);
-  let battle = null, back = false, speed = START, sizes = [], part = null, seen = WHOLE;
+  let battle = null, back = false, speed = START, sizes = [], part = null, seen = WHOLE, drawn = 0;
   const fingers = new Set();
 
   function make() {
@@ -64,6 +64,7 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
         }
         made.draw({ state, t: from.t, view: WHOLE, screen: 'play', over: 0, finger: false, close: false, reduced: false }, level, from.memory);
       });
+      if (!still) { made.settle(); made.checkErrors(); } // standing still, the first advance does it
       battle = made;
       back = false;
     } catch (e) {
@@ -141,7 +142,7 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
       seen = part ?? ((!frame.finger && !frame.reduced && guard('worlds', () => battle.camera(frame, story.memory))) || WHOLE);
       frame.view = seen;
       battle.draw(frame, Math.min(speed.level, sizes.length - 1), story.memory);
-      if (still) guard('webgl', battle.checkErrors);
+      if (still && drawn++) guard('webgl', battle.checkErrors);
       drawMarks(state, story, frame, ui, guard);
     },
   };

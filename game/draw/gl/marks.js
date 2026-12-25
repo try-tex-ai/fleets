@@ -200,13 +200,15 @@ export function screen(ctx, frame, memory, ui) {
   if (frame.screen === 'title') return drawTitle(ctx, ui);
   if (!close) {
     // The corners go dark, so that fire behind the words does not hide them.
-    for (const [from, to] of [[0, 470], [W, W - 470]]) {
-      const shade = ctx.createLinearGradient(from, 0, to, 0);
-      shade.addColorStop(0, 'rgba(3,5,10,0.75)');
-      shade.addColorStop(0.7, 'rgba(3,5,10,0.55)');
-      shade.addColorStop(1, 'rgba(3,5,10,0)');
+    for (const x of [0, W]) {
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const [far, dark] of [[0, 0.8], [0.6, 0.6], [1, 0]]) shade.addColorStop(far, `rgba(3,5,10,${dark})`);
+      ctx.save();
+      ctx.translate(x, 0);
+      ctx.scale(560, 125);
       ctx.fillStyle = shade;
-      ctx.fillRect(Math.min(from, to), 0, 470, 104);
+      ctx.fillRect(-1, 0, 2, 1);
+      ctx.restore();
     }
     drawHud(ctx, state);
   }
