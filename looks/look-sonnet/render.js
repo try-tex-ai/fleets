@@ -186,6 +186,20 @@ export function createRenderer(canvas, { calm = false } = {}) {
       }
     }
 
+    // A world close to falling spits fire.
+    for (const p of state.planets) {
+      const hurt = 1 - p.strength / p.maxStrength;
+      if (hurt < 0.45 || !state.ships.some((s) => s.planet === p.id && s.side !== p.owner)) continue;
+      for (let i = 0; i < 5; i++) {
+        const span = 34, at = tick + i * 7 + p.id * 13, round = Math.floor(at / span), q = (at % span) / span;
+        if (hash(round, p.id * 31 + i) > hurt) continue;
+        const a = hash(round, i + p.id) * 6.283, d = p.radius * (0.4 + 0.6 * hash(i, round));
+        const r = p.radius * (0.14 + 0.22 * q) * (0.6 + hurt);
+        sprite(fire, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, r, r, a, 1, q, hash(round, i), [1, 0.6, 0.3], 1);
+        sprite(fire, p.x + Math.cos(a) * (d + q * 18), p.y + Math.sin(a) * (d + q * 18), 6, 1, a, 3, 0, 0, [1, 0.6, 0.2], 2 * (1 - q));
+      }
+    }
+
     // A ship dying: white flash, fireball, ring, sparks, pieces, smoke.
     for (const b of fx.blasts) {
       const t = tick - b.born, big = b.big, seed = hash(b.seed, 1);
@@ -251,34 +265,42 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const bigness = R / 30;
       if (t < 40) {
         const k = 1 - t / 40;
-        sprite(glow, f.x, f.y, R * 4.2, R * 4.2, 0, 0, 0, 0, c, 1.1 * k * k);
+        sprite(glow, f.x, f.y, R * 4.2, R * 4.2, 0, 0, 0, 0, c, 0.9 * k * k);
         sprite(glow, f.x, f.y, R * 9 * k + R, 3.5, 0, 0, 0, 0, [c[0] + 0.4, c[1] + 0.4, c[2] + 0.4], 1.8 * k);
         light(f.x, f.y, 40, R * 7, c, 1.6 * k);
       }
       if (t < 12) sprite(glow, f.x, f.y, R * 2.2, R * 2.2, 0, 0, 0, 0, [1, 0.9, 0.8], 2.2 * (1 - t / 12));
-      for (const [delay, speed, strength] of [[0, 1, 2.2], [14, 0.72, 1.2], [30, 0.5, 0.7]]) {
+      for (const [delay, speed, strength] of [[0, 1, 2.0], [20, 0.6, 1.0]]) {
         const u = t - delay;
-        if (u < 0 || u >= 75) continue;
-        const r = R + 260 * bigness * speed * (1 - Math.exp(-u / 38));
-        sprite(fire, f.x, f.y, r, r, 0, 4, u / 75, hash(f.seed, delay), [c[0] + 0.25, c[1] + 0.25, c[2] + 0.25], strength);
+        if (u < 0 || u >= 90) continue;
+        const r = R + 250 * bigness * speed * (1 - Math.exp(-u / 36));
+        sprite(fire, f.x, f.y, r, r, 0, 9, u / 90, hash(f.seed, delay), [c[0] + 0.2, c[1] + 0.2, c[2] + 0.2], strength);
         if (delay === 0 && u < 50 && waves.length < 8) waves.unshift([f.x, f.y, r * 0.9, 9 * (1 - u / 50)]);
       }
+      // the crust goes up: fire bursting outward, then its smoke
+      for (let i = 0; i < 16; i++) {
+        const u = t - 2 - (i % 8) * 4, a = hash(f.seed, 200 + i) * 6.283;
+        const life = 44 + hash(f.seed, 250 + i) * 30;
+        if (u < 0) continue;
+        const d = R * (0.25 + 0.6 * hash(f.seed, 220 + i)) + R * 0.8 * (1 - Math.exp(-u / 24));
+        const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
+        const r = R * (0.3 + 0.25 * hash(f.seed, 230 + i)) + Math.min(u, 40) * 0.35;
+        if (u < life) sprite(fire, x, y, r, r, a, 1, u / life, hash(f.seed, 240 + i), [1, 0.6, 0.3], 1);
+        if (u > 20 && u < 170 && i % 2) sprite(smoke, x, y, r * 1.2, r * 1.2, a, 2, (u - 20) / 150, hash(f.seed, 260 + i), [0.6, 0.45, 0.45], 0.7);
+      }
+      // the world's own pieces
       for (let i = 0; i < 26; i++) {
-        const life = 50 + hash(f.seed, i) * 100;
+        const life = 60 + hash(f.seed, i) * 100;
         if (t >= life) continue;
-        const a = hash(f.seed, 30 + i) * 6.283, v = 1 + hash(f.seed, 60 + i) * 2.4;
-        const dist = R * 0.85 + v * 36 * (1 - Math.exp(-t / 36));
+        const a = hash(f.seed, 30 + i) * 6.283, v = 0.6 + hash(f.seed, 60 + i) * 2.4;
+        const dist = R * 0.8 + v * 40 * (1 - Math.exp(-t / 40));
         const k = 1 - t / life;
         const px = f.x + Math.cos(a) * dist, py = f.y + Math.sin(a) * dist;
-        sprite(fire, px - Math.cos(a) * 5 * k, py - Math.sin(a) * 5 * k, 2 + 12 * Math.exp(-t / 30), 1.3, a, 3, 0, 0, [c[0] + 0.3, c[1] + 0.3, c[2] + 0.3], 2.2 * k);
-        if (i % 2 === 0) sprite(fire, px, py, 3.2, 2.6, a + t * 0.1, 5, t / life, hash(f.seed, 90 + i), [0.28, 0.2, 0.18], 1);
+        sprite(fire, px - Math.cos(a) * 9 * k, py - Math.sin(a) * 9 * k, 3 + 16 * Math.exp(-t / 30), 1.6, a, 3, 0, 0, [1, 0.55, 0.2], 2 * k);
+        const size = 2.6 + 4 * hash(f.seed, 70 + i) ** 3;
+        sprite(fire, px, py, size, size * 0.8, a + t * 0.09 * (hash(f.seed, 80 + i) - 0.5), 5, t / life, hash(f.seed, 90 + i), [0.3, 0.2, 0.17], 1);
       }
-      for (let i = 0; i < 9; i++) {
-        const u = t - i * 7, a = hash(f.seed, 200 + i) * 6.283, d = R * (0.2 + 0.75 * hash(f.seed, 220 + i));
-        if (u < 0 || u >= 46) continue;
-        const r = (R * 0.28 + u * 0.35);
-        sprite(fire, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, r, r, a, 1, u / 46, hash(f.seed, 240 + i), [1, 0.6, 0.3], 1);
-      }
+      light(f.x, f.y, 30, R * 3, [1, 0.55, 0.2], t < 100 ? 1.2 * (1 - t / 100) : 0);
       if (t < 6 && !calm) flash = Math.max(flash, 0.12 * (1 - t / 6) * bigness);
     }
 
@@ -405,6 +427,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
       // the burns stay on a new owner's world and heal with its strength
       gl.uniform1f(P.u.uDamage, Math.max(0, 1 - strength) * (attacked || tick - (world?.captured ?? -1e9) < 900 ? 1 : 0.6));
       gl.uniform3f(P.u.uOwner, ...TEAM[p.owner]);
+      gl.uniform3f(P.u.uFire, ...(p.owner === 'blue' ? [0.12, 0.8, 2.2] : [2.6, 0.55, 0.08]));
       gl.uniform3f(P.u.uOld, ...TEAM[old]);
       gl.uniform1f(P.u.uSide, p.owner === 'blue' ? 1 : p.owner === 'red' ? 2 : 0);
       gl.uniform1f(P.u.uOldSide, old === 'blue' ? 1 : old === 'red' ? 2 : 0);

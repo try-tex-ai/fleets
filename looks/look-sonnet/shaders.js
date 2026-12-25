@@ -94,6 +94,7 @@ vec3 spin(vec3 n){
  return n;
 }
 // kind: 0 living world, 1 fire world, 2 banded giant, 3 ice, 4 cratered rock, 5 jungle moon
+uniform vec3 uFire;
 void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 glow){
  spec=0.; glow=vec3(0); vec3 s=q+uSeed*7.;
  if(uKind<.5){
@@ -109,7 +110,7 @@ void surface(vec3 q, out vec3 alb, out float spec, out float height, out vec3 gl
   alb=mix(vec3(.09,.035,.03),vec3(.45,.17,.07),smoothstep(.35,.7,h));
   alb=mix(alb,vec3(.6,.38,.2),smoothstep(.6,.75,h));
   float crack=1.-smoothstep(0.,.035,abs(fbm(s*3.4+3.)-.5));
-  glow=vec3(2.6,.55,.08)*crack*smoothstep(.55,.4,h)*(.75+.25*sin(uTick*.05+h*30.));
+  glow=uFire*crack*smoothstep(.55,.4,h)*(.75+.25*sin(uTick*.05+h*30.));
  }else if(uKind<2.5){
   float w=fbm(vec3(s.x*2.,s.y*5.,s.z*2.));
   float b=q.y*9.+w*2.6;
@@ -188,6 +189,7 @@ void main(){
    col=mix(col,vec3(.9,.93,1.)*(max(0.,dot(n,SUN))*1.3+.04),cl*.75);
   }
   col+=glow;
+  if(side>.5&&side<1.5) col=mix(col,vec3(dot(col,vec3(.3,.55,.15)))*vec3(.55,.85,1.45),.45);
   // the owner's cities on the night side
   if(side>.5){
    float c=smoothstep(.62,.72,noise(q*13.+uSeed))*smoothstep(.45,.62,noise(q*4.5));
@@ -200,7 +202,11 @@ void main(){
    float b=fbm(q*4.5+19.);
    float hot=smoothstep(.72-uDamage*.28,.80-uDamage*.28,b);
    col=mix(col,vec3(.015,.008,.006),smoothstep(.66-uDamage*.3,.76-uDamage*.3,b)*.85);
-   col+=vec3(3.2,.8,.12)*hot*(.6+.4*noise(q*20.+uTick*.08));
+   col+=mix(vec3(3.2,.8,.12),uFire*1.2,.8)*hot*(.6+.4*noise(q*20.+uTick*.08));
+   // about to fall: the crust splits with light
+   float near=smoothstep(.6,1.,uDamage);
+   float split=1.-smoothstep(0.,.02+.04*near,abs(fbm(q*2.6+7.)-.5));
+   col+=vec3(4.,2.2,.9)*split*near*(.7+.3*sin(uTick*.3+q.x*9.));
   }
   for(int i=0;i<6;i++){ vec3 s=uScars[i]; if(s.z<=0.) continue;
    float dd=length(p/R-s.xy)*R; col+=vec3(3.5,1.4,.4)*s.z*exp(-dd*dd/26.);
@@ -348,7 +354,9 @@ void main(){
   float n2=noise(vec3(p*7.+seed,t*5.));
   float body=smoothstep(.95,.35,r+(.55-n)*1.25);
   float heat=clamp((1.-t*1.35)+(n-.5)*1.3-r*.45+(n2-.5)*.4,0.,1.);
-  vec3 c=mix(vec3(.10,.018,.02),vec3(.85,.13,.015),smoothstep(0.,.32,heat));
+  vec3 c=mix(vec3(.075,.035,.035),vec3(.8,.19,.025),smoothstep(.02,.34,heat));
+  float vein=abs(noise(vec3(p*5.5+seed*3.,t*4.))-.5);
+  heat=clamp(heat+(.12-vein)*1.1*heat,0.,1.);
   c=mix(c,vec3(2.1,.75,.08),smoothstep(.3,.66,heat));
   c=mix(c,vec3(3.2,2.5,1.5),smoothstep(.72,1.,heat));
   c=mix(c,c*C*1.6,.22);
@@ -387,6 +395,15 @@ void main(){
   float k=exp(-p.y*p.y*9.)*.7+exp(-p.y*p.y*70.);
   float ends=smoothstep(0.,.12,x)*smoothstep(1.,.92,x);
   res=vec4((C*k*(.6+.8*n)+vec3(1)*exp(-p.y*p.y*80.))*ends*S,0);
+ }else if(type==9){ // a world's shock: a torn front of plasma with a trail behind
+  float a=atan(p.y,p.x); vec2 d=vec2(cos(a),sin(a));
+  float n=fbm(vec3(d*5.+seed*9.,t*3.)), s=noise(vec3(d*26.+seed*3.,r*5.-t*6.));
+  float front=.9+(n-.5)*.09;
+  float x=r-front;
+  float edge=exp(-pow(x/max(.012,uPx/vH.x),2.))*.8;
+  float tail=x<0.?exp(x*(11.+10.*t))*pow(s,2.)*2.6*smoothstep(.45,.75,n+.1):exp(-x*70.)*.35;
+  float fade=(1.-t)*(1.-t);
+  res=vec4((C*(edge*(.4+1.2*n)+tail)+vec3(1.,.8,.6)*edge*edge*(1.-t))*S*fade,0);
  }else{ // shield dome, hex cells
   vec2 h=p*vH.x/7.; h.x*=1.1547; h.y+=mod(floor(h.x),2.)*.5; h=abs(fract(h)-.5);
   float hex=smoothstep(.43,.5,max(h.x*.866+h.y*.5,h.y));
