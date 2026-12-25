@@ -197,7 +197,7 @@ export function createPipeline(gl, canvas) {
       const age = tick - e.born;
       if (age < 0 || age > 26) continue;
       const life = e.type === 'died' ? 34 : 62;
-      const power = (e.type === 'died' ? 26 : 120) * (1 - age / life) * (1 - age / life);
+      const power = (e.type === 'died' ? 0.85 : 2.6) * (1 - age / life) * (1 - age / life);
       lights.push({ x: e.x, y: e.y, power, type: e.type });
     }
     lights.sort((a, b) => b.power - a.power);
@@ -245,6 +245,7 @@ export function createPipeline(gl, canvas) {
     const number = (value, x, y, height, rgb, outline) => {
       const text = String(value);
       const w = text.length * ADVANCE * height;
+      pushText(x, y + height * 0.03, w + height * 0.5, height * 1.15, 0, 3, 0.62, [0.02, 0.025, 0.045], 0);
       let cx = x - w / 2 + (ADVANCE * height) / 2;
       for (const ch of text) {
         pushText(cx, y, 0.9 * height, height, Number(ch), 0, 0, rgb, outline);
@@ -378,7 +379,7 @@ export function createPipeline(gl, canvas) {
     bindTarget(gl, bloomA);
     u = use(gl, progs.bright);
     gl.uniform1i(u.uScene, bindTexture(gl, 0, scene.tex));
-    gl.uniform1f(u.uThreshold, 0.9);
+    gl.uniform1f(u.uThreshold, 1.05);
     drawFullscreen(gl);
 
     u = use(gl, progs.blur);

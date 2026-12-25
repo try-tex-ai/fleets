@@ -121,22 +121,22 @@ void main() {
   vec2 p = world * 0.001;
 
   // The deep field: darkest away from the light.
-  vec3 deep = mix(vec3(0.004, 0.005, 0.014), vec3(0.011, 0.017, 0.040), smoothstep(-1.0, 1.0, -p.x * 1.2 - p.y * 1.4));
+  vec3 deep = mix(vec3(0.003, 0.004, 0.010), vec3(0.008, 0.013, 0.032), smoothstep(-1.0, 1.0, -p.x * 1.2 - p.y * 1.4));
 
   // Two clouds, one cold and one burning, folded into filaments.
   float n1 = fbm(p * 1.7 + vec2(3.1, 1.7), 5);
   float n2 = fbm(p * 3.9 + vec2(-2.4, 5.3), 4);
   float n3 = fbm(p * 11.0 + vec2(8.0, -3.0), 3);
-  float cold = smoothstep(0.42, 0.95, n1 * 0.75 + n2 * 0.45);
-  float warm = smoothstep(0.46, 0.98, n2 * 0.8 + n1 * 0.4);
-  float filament = smoothstep(0.55, 0.9, n3 * 0.6 + n2 * 0.6);
-  float dust = smoothstep(0.5, 0.85, fbm(p * 2.3 + vec2(11.0, 2.0), 4));
+  float cold = pow(smoothstep(0.52, 1.05, n1 * 0.75 + n2 * 0.45), 2.2);
+  float warm = pow(smoothstep(0.56, 1.08, n2 * 0.8 + n1 * 0.4), 2.2);
+  float filament = pow(smoothstep(0.66, 0.98, n3 * 0.6 + n2 * 0.6), 1.6);
+  float dust = smoothstep(0.45, 0.85, fbm(p * 2.3 + vec2(11.0, 2.0), 3));
 
   vec3 col = deep;
-  col += vec3(0.020, 0.075, 0.105) * cold * 0.55;
-  col += vec3(0.130, 0.045, 0.022) * warm * 0.32;
-  col += vec3(0.06, 0.10, 0.15) * filament * 0.12;
-  col *= 1.0 - dust * 0.45;
+  col += vec3(0.020, 0.070, 0.100) * cold * 0.55;
+  col += vec3(0.120, 0.042, 0.020) * warm * 0.32;
+  col += vec3(0.06, 0.10, 0.16) * filament * 0.12;
+  col *= 1.0 - dust * 0.62;
 
   // A far galaxy, small and tilted, in the upper right of the map.
   vec2 g = rot(-0.55) * (world - vec2(1050.0, 120.0));
@@ -145,8 +145,8 @@ void main() {
   float disc = exp(-gr * 2.4) * 0.9;
   float core = exp(-gr * 11.0) * 2.2;
   float lanes = 0.65 + 0.35 * vnoise(vec2(gr * 9.0, 2.0));
-  col += vec3(0.22, 0.19, 0.16) * disc * lanes * 0.40;
-  col += vec3(0.55, 0.50, 0.44) * core * 0.35;
+  col += vec3(0.14, 0.12, 0.10) * disc * lanes * 0.35;
+  col += vec3(0.42, 0.38, 0.33) * core * 0.30;
 
   // A last breath of light from the upper left, where the sun is.
   col += vec3(0.014, 0.017, 0.024) * smoothstep(1.0, -0.4, length((world - vec2(120.0, 60.0)) / 900.0));
@@ -184,10 +184,10 @@ vec3 starLayer(vec2 sp, float cells, float seed) {
   float d = length(f - at);
   float mag = pow(hash21(id + seed + 9.1), 9.0);
   float size = mix(0.035, 0.11, mag);
-  float i = smoothstep(size, 0.0, d) * (0.10 + 2.6 * mag);
+  float i = smoothstep(size, 0.0, d) * (0.06 + 1.15 * mag);
   // A cross on the brightest few.
   float cross = step(0.86, h) * (exp(-abs(f.x - at.x) * 90.0) * exp(-abs(f.y - at.y) * 9.0)
-                               + exp(-abs(f.y - at.y) * 90.0) * exp(-abs(f.x - at.x) * 9.0)) * 1.6;
+                               + exp(-abs(f.y - at.y) * 90.0) * exp(-abs(f.x - at.x) * 9.0)) * 0.9;
   vec3 tint = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.82, 0.62), hash21(id + seed + 2.2));
   return tint * (i + cross * mag);
 }
@@ -258,7 +258,7 @@ vec3 surface(vec2 q, float kind, float seed, vec2 sp, float f1, float f2) {
     vec3 sea = mix(A * 0.30, vec3(0.01, 0.04, 0.09), 0.55);
     vec3 ground = mix(A, B, smoothstep(0.2, 0.8, f2));
     vec3 c = mix(sea, ground, land);
-    float cloud = smoothstep(0.54, 0.78, fbm(sp * 3.1 + vec2(4.0, 1.0), 4));
+    float cloud = smoothstep(0.54, 0.78, fbm(sp * 3.1 + vec2(4.0, 1.0), 2));
     c = mix(c, vec3(0.80, 0.84, 0.88), cloud * 0.65);
     return c;
   }
@@ -296,19 +296,19 @@ void main() {
 
   // The lane where the ships circle, drawn as a faint ring of light.
   float lane = abs(w - 13.0);
-  col += glow * (exp(-lane * lane / 2.4) * 0.07 + exp(-lane * lane / 40.0) * 0.03);
+  col += glow * (exp(-lane * lane / 2.4) * 0.05 + exp(-lane * lane / 40.0) * 0.02);
 
   // The ring of a great world, behind and in front at once.
   if (vExtra.y > 0.5) {
     vec2 rq = rot(-0.32) * q;
-    rq.y /= 0.38;
+    rq.y /= 0.46;
     float rr = length(rq);
-    float band = smoothstep(1.56, 1.60, rr) * smoothstep(1.86, 1.82, rr);
-    band *= 1.0 - step(r, 1.0) * step(rq.y, 0.0);
+    float band = smoothstep(1.66, 1.68, rr) * smoothstep(1.78, 1.76, rr);
+    band *= 1.0 - step(r, 1.0) * step(0.0, rq.y);
     float gaps = 0.30 + 0.70 * smoothstep(0.34, 0.58, vnoise(vec2(rr * 46.0, seed * 3.0)));
     float lit = 0.35 + 0.65 * smoothstep(-0.5, 0.7, q.x * 0.8 - q.y * 0.3);
-    vec3 ringCol = mix(vec3(0.30, 0.33, 0.40), own, 0.22);
-    float ra = band * gaps * lit * 0.22;
+    vec3 ringCol = mix(vec3(0.34, 0.38, 0.46), own, 0.10);
+    float ra = band * gaps * lit * 0.16;
     col += ringCol * ra;
     alpha = max(alpha, ra * 0.75);
   }
@@ -328,18 +328,18 @@ void main() {
     float kind = size < 1.5 ? 0.0 : (size < 2.5 ? 1.0 : 2.0);
     vec3 surf = surface(q, kind, seed, sp, f1, f2);
     // Light and shadow across the sphere, with a warm line at the terminator.
-    float light = 0.035 + 0.98 * diff;
+    float light = 0.02 + 0.72 * diff;
     float term = smoothstep(0.0, 0.10, day) * (1.0 - smoothstep(0.10, 0.34, day));
     vec3 disc = surf * light;
     disc += vec3(1.0, 0.48, 0.20) * term * 0.10;
     // Air on the limb.
     float fres = pow(1.0 - z, 2.6);
-    disc += mix(own, vec3(0.40, 0.55, 0.80), 0.45) * fres * (0.05 + 0.65 * day);
+    disc += mix(own, vec3(0.30, 0.44, 0.68), 0.45) * fres * (0.02 + 0.30 * day);
     // City lights on the night side of a held world.
     if (owner != 2) {
       float night = 1.0 - day;
-      float city = smoothstep(0.60, 0.86, fbm(sp * 10.0 + 5.0, 3));
-      disc += own * city * night * 1.1;
+      float city = smoothstep(0.60, 0.86, fbm(sp * 10.0 + 5.0, 2));
+      disc += own * city * night * 0.9;
     }
     // A glint on water and ice.
     vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -349,10 +349,10 @@ void main() {
     for (int i = 0; i < 4; i++) {
       vec3 lp = uLights[i].xyz - vec3(vPos.xy, 0.0);
       float dist = length(lp);
-      float reach = uLights[i].w / (1.0 + dist * dist * 0.0009);
-      disc += uPalB[int(vExtra.x + 0.5)] * reach * max(dot(n, normalize(vec3(lp.xy * 0.02, 1.0))), 0.0) * 0.8;
+      float reach = uLights[i].w / (1.0 + dist * dist * 0.0012);
+      disc += uPalB[int(vExtra.x + 0.5)] * reach * max(dot(n, normalize(vec3(lp.xy * 0.02, 1.0))), 0.0);
     }
-    disc += own * flash * 0.8;
+    disc += own * flash * 0.45;
     col = mix(col, disc, edge);
     alpha = mix(alpha, 1.0, edge);
   }
@@ -361,14 +361,14 @@ void main() {
   float mark = 0.0;
   vec3 markCol = own;
   if (owner == 0) {
-    mark = lineMask(r - 1.09, 0.035, aa * 1.2) * 0.95 + lineMask(r - 1.21, 0.028, aa * 1.2) * 0.55;
+    mark = lineMask(r - 1.09, 0.026, aa * 1.2) * 0.75 + lineMask(r - 1.20, 0.020, aa * 1.2) * 0.40;
   } else if (owner == 1) {
-    mark = lineMask(r - 1.10, 0.038, aa * 1.2) * 0.9;
+    mark = lineMask(r - 1.10, 0.030, aa * 1.2) * 0.75;
     float ang = atan(q.y, q.x);
     float spike = abs(fract(ang / (PI / 3.0) + 0.5) - 0.5) * (PI / 3.0);
-    mark += smoothstep(0.20, 0.10, spike) * smoothstep(1.06, 1.13, r) * smoothstep(1.36, 1.26, r) * 0.95;
+    mark += smoothstep(0.18, 0.10, spike) * smoothstep(1.06, 1.13, r) * smoothstep(1.30, 1.22, r) * 0.75;
   } else {
-    mark = lineMask(r - 1.07, 0.022, aa) * 0.55;
+    mark = lineMask(r - 1.07, 0.018, aa) * 0.45;
     markCol = vec3(0.55, 0.58, 0.62);
   }
   float ma = clamp(mark, 0.0, 1.0);
@@ -400,7 +400,7 @@ flat out vec4 vShip;
 flat out vec4 vState;
 void main() {
   float c = cos(aShip.z), s = sin(aShip.z);
-  vec2 local = aCorner * vec2(20.0, 11.5);
+  vec2 local = aCorner * vec2(24.0, 14.0);
   vec2 world = aShip.xy + mat2(c, s, -s, c) * local;
   vLocal = local;
   vWorld = vec3(world, 0.0);
@@ -473,9 +473,11 @@ void main() {
 
   float d = hull(vLocal, side);
   float px = uPixel;
+  float small = smoothstep(0.28, 0.75, uPixel);
   float aa = max(px * 0.9, 0.30);
   float cov = clamp(0.5 - d / aa, 0.0, 1.0);
-  if (cov <= 0.002) discard;
+  float aura = exp(-max(d, 0.0) * 0.45) * (0.05 + small * 0.85);
+  if (cov <= 0.002 && aura < 0.004) discard;
 
   // The hull as a rounded plate: a bevel, lit from the upper left.
   float h = smoothstep(-1.15, 0.0, d);
@@ -543,7 +545,7 @@ void main() {
   }
   float spineLight = lineMask(sdSeg(vLocal, vec2(-6.0, 0.0), vec2(5.5, 0.0)), 0.30, px);
   col += vec3(0.75, 0.85, 0.95) * spineLight * 0.35;
-  col += trim * (1.0 - smoothstep(0.0, px * 1.1, tips)) * 0.7;
+  col += trim * (1.0 - smoothstep(0.0, px * 1.1, tips)) * (0.7 + small * 1.6);
 
   // The canopy: dark glass with a cold gleam.
   if (side < 0.5) {
@@ -592,7 +594,7 @@ void main() {
     }
   }
   float flicker = 0.80 + 0.20 * sin(uTick * 1.9 + seed * 11.0);
-  col += engine * eng * 1.0;
+  col += engine * eng * (1.0 + small * 0.8);
   col += engine * flame * 0.55 * flicker;
   col += vec3(1.0, 1.0, 0.95) * exp(-length(vLocal - vec2(side < 0.5 ? -10.4 : -11.6, 0.0)) * 0.9) * 0.10;
 
@@ -607,12 +609,12 @@ void main() {
 
   // A breath of the side's colour just outside the hull, and the light of
   // explosions falling across it.
-  float aura = exp(-max(d, 0.0) * 0.9) * 0.03;
+  col = mix(col, col * 1.7 + trim * 0.30 + hullCol * 0.40, small * 0.65);
   for (int i = 0; i < 4; i++) {
     vec3 lp = uLights[i].xyz - vWorld;
     float dist = length(lp);
     float reach = uLights[i].w / (1.0 + dist * dist * 0.0016);
-    col += uTrim[s] * reach * (0.35 + 0.65 * max(dot(n, normalize(vec3(lp.xy * 0.05, 1.0))), 0.0)) * 0.7;
+    col += uTrim[s] * reach * (0.35 + 0.65 * max(dot(n, normalize(vec3(lp.xy * 0.05, 1.0))), 0.0));
   }
   vec3 outc = col * cov + glow * aura * (1.0 - cov);
   outColor = vec4(outc, cov);
@@ -678,6 +680,7 @@ void main() {
   float core = exp(-d * d / (0.36 * 0.36));
   float soft = exp(-d * d / (2.4 * 2.4));
   float a = fade * (soft * 0.05 + core * 0.075) * (0.55 + 0.45 * head);
+  a *= 1.0 + smoothstep(0.28, 0.75, uPixel) * 2.2;
   outColor = vec4(rgb * a, 0.0);
 }
 `;
@@ -744,10 +747,11 @@ void main() {
     // A death: a flash, a shell of fire, sparks, and smoke that outlives it.
     vec2 p = vUV;
     float r = length(p);
+    float win = smoothstep(1.0, 0.62, r);
     float flash = exp(-t * 11.0);
     float shell = exp(-pow((r - (0.10 + 0.72 * t)) * 8.0, 2.0)) * (1.0 - t);
     float fire = exp(-r * r / (0.05 + 0.30 * t)) * (1.0 - t);
-    float smoke = exp(-r * r / (0.12 + 1.1 * t)) * smoothstep(0.10, 0.35, t) * (1.0 - smoothstep(0.6, 1.0, t));
+    float smoke = exp(-r * r / (0.12 + 1.1 * t)) * smoothstep(0.10, 0.35, t) * (1.0 - smoothstep(0.6, 1.0, t)) * win;
     float sparks = 0.0;
     for (int i = 0; i < 10; i++) {
       float h = hash11(seed * 91.0 + float(i) * 3.7);
@@ -761,7 +765,7 @@ void main() {
     col = hot * (flash * 3.0 + shell * 1.5 + fire * 1.7);
     col += vec3(1.0, 0.75, 0.35) * sparks * 1.6;
     col += vC.rgb * shell * 0.5;
-    alpha = clamp(flash * 0.85 + shell * 0.45, 0.0, 1.0);
+    alpha = clamp(flash * 0.85 + shell * 0.45, 0.0, 1.0) * win;
     float sm = smoke * 0.55;
     col = mix(col, vec3(0.05, 0.045, 0.05), sm);
     alpha = mix(alpha, sm, 0.8);
@@ -770,13 +774,13 @@ void main() {
     // and rays of the new owner's colour.
     vec2 p = vUV;
     float r = length(p);
-    float flash = exp(-t * 6.5) * exp(-r * r * 1.8);
+    float flash = exp(-t * 6.5) * exp(-r * r * 1.8) * smoothstep(1.0, 0.6, r);
     float ring = exp(-pow((r - (0.16 + 0.80 * t)) * 9.0, 2.0)) * (1.0 - t);
     float ang = atan(p.y, p.x);
     float rays = pow(abs(cos(ang * 6.0 + seed * 6.0)), 14.0) * exp(-r * 1.3) * (1.0 - smoothstep(0.0, 0.6, t));
-    col = vC.rgb * (flash * 2.4 + ring * 2.0 + rays * 0.7);
-    col += vec3(1.0, 0.98, 0.95) * flash * 1.6;
-    alpha = clamp(flash + ring * 0.6, 0.0, 1.0) * 0.8;
+    float win = smoothstep(1.0, 0.55, r);
+    col = (vC.rgb * (flash * 2.4 + ring * 2.0 + rays * 0.7) + vec3(1.0, 0.98, 0.95) * flash * 1.6) * win;
+    alpha = clamp(flash + ring * 0.6, 0.0, 1.0) * win * 0.8;
   } else if (kind == 3) {
     // A fleet launched: a dim corridor with a pulse travelling down it.
     float d = abs(vUV.y);
@@ -792,8 +796,9 @@ void main() {
     float shell = exp(-pow((r - (0.55 + 0.45 * t)) * 12.0, 2.0)) * (1.0 - t);
     float ang = atan(p.y, p.x);
     float shards = smoothstep(0.35, 0.9, abs(cos(ang * 9.0))) * exp(-r * 2.0) * (1.0 - t);
-    col = vC.rgb * (shell * 2.0 + shards * 1.2);
-    alpha = shell * 0.5;
+    float win = smoothstep(1.0, 0.5, r);
+    col = vC.rgb * (shell * 2.0 + shards * 1.2) * win;
+    alpha = shell * 0.5 * win;
   }
   outColor = vec4(col, alpha);
 }
@@ -894,6 +899,13 @@ void main() {
     col = dark * max(outer - inside, 0.0) + vStyle.rgb * inside + vStyle.rgb * glow;
     alpha = max(inside, outer * 0.85);
   } else {
+    if (vGlyph.y > 2.5) {
+      float d = sdBoxRound(vShape, vec2(0.0), vec2(0.93, 0.82), 0.4);
+      float aa = max(fwidth(d) * 1.2, 0.004);
+      float inside = 1.0 - smoothstep(-aa, aa, d);
+      outColor = vec4(vStyle.rgb * inside, inside * vGlyph.z);
+      return;
+    }
     // A pip or a bar: a rounded box, filled from one side.
     vec2 h = vGlyph.y > 1.5 ? vec2(0.97, 0.30) : vec2(0.62, 0.62);
     float d = sdBoxRound(vShape, vec2(0.0), h, 0.24);
@@ -979,7 +991,7 @@ void main() {
   vec3 scene = texture(uScene, vUV).rgb;
   if (uRaw > 0.5) { outColor = vec4(pow(clamp(scene, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); return; }
   vec3 bloom = texture(uBloomA, vUV).rgb * 0.55 + texture(uBloomB, vUV).rgb * 1.15;
-  vec3 col = scene + bloom * 0.30;
+  vec3 col = scene + bloom * 0.26;
   col = aces(col * 1.05);
   // Grade: cold shadows, warm lights.
   float l = dot(col, vec3(0.299, 0.587, 0.114));
