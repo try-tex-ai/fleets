@@ -2,7 +2,7 @@
 // match, while they stand still, and when a ship leaves a planet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { remember, follow } from '../game/draw/gl/battle.js';
+import { remember, follow, breakAt } from '../game/draw/gl/battle.js';
 import { createMatch, step } from '../game/rules/index.js';
 
 const places = (memory) => Object.fromEntries(Object.entries(memory.ships).map(([id, o]) => [id, [o.x, o.y]]));
@@ -73,4 +73,16 @@ test("red's ships on one circle lie bow over stern, and keep that order", () => 
   assert.ok(round < Math.PI * 2, `${round} is more than once round`);
   for (let i = 0; i < 300; i++) run.go();
   reds.forEach((s, i) => { if (memory.ships[s.id]) assert.equal(memory.ships[s.id].tile, kept[i]); });
+});
+
+test("the order of red's ships breaks in an empty stretch of the circle, and stays there", () => {
+  const arc = [0.9, 0.95, 0.99, 0.01, 0.03, 0.08], cut = breakAt(arc);
+  assert.ok(cut > 0.08 && cut < 0.9, `${cut} is inside the arc`);
+  assert.equal(breakAt([...arc, 0.3], cut), cut, 'one more ship does not move it');
+  const moved = breakAt([0.4, 0.45, 0.48, 0.5, 0.55], 0.49);
+  assert.ok(moved > 0.55 || moved < 0.4, 'it leaves a stretch that has filled');
+  const { state, memory } = played(5), home = state.planets.findIndex((p) => p.owner === 'red');
+  const reds = state.ships.filter((s) => s.side === 'red' && s.planet === home).map((s) => memory.ships[s.id]).sort((a, b) => a.lie - b.lie);
+  const gaps = reds.map((o, i) => (reds[(i + 1) % reds.length].tile - o.tile + 1) % 1);
+  assert.ok(gaps.at(-1) >= Math.max(...gaps) / 2, 'from the top ship to the lowest is a long way');
 });

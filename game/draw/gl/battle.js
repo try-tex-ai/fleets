@@ -231,9 +231,9 @@ const wrap = (a) => a - TAU * Math.round(a / TAU);
 // engine burns, and form: which hull it has. fx: what is still burning.
 // planet, dest: where it is and where it flies, as drawn. free: 0 circling, 1
 // in flight. surge: the push of a launch. from: the planet it left, which hides
-// it until it is clear. tile: how high a red one lies on its circle, 0 to 1. hit: the tick it was last hit; fire: how much is shot at it. fly: how fast it flew.
-const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side], planet: s.planet, dest: s.dest, free: s.planet === null ? 1 : 0, surge: 0, from: null, hit: -99, fire: 0, fly: 1, tile: null });
-export const remember = (state) => ({ ships: Object.fromEntries(state.ships.map((s) => [s.id, fresh(s)])), fx: [], tick: state.tick, pace: 1 });
+// it until it is clear. tile: a red one's place on its turning circle, 0 to 1; lie: how high that puts it. hit: the tick it was last hit; fire: how much is shot at it. fly: how fast it flew.
+const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side], planet: s.planet, dest: s.dest, free: s.planet === null ? 1 : 0, surge: 0, from: null, hit: -99, fire: 0, fly: 1, tile: null, lie: null });
+export const remember = (state) => ({ ships: Object.fromEntries(state.ships.map((s) => [s.id, fresh(s)])), fx: [], tick: state.tick, pace: 1, breaks: {} });
 
 // The rules stand still once a match is over, and behind the start screen. The
 // drawn ships do not: they go on as the rules would have moved them, slower
@@ -248,6 +248,23 @@ function coast(o, s, planets, pace) {
   const a = Math.atan2(o.y - p.y, o.x - p.x) + turn * TICK * pace;
   o.x = p.x + Math.cos(a) * r; o.y = p.y + Math.sin(a) * r;
   return a + Math.sign(turn) * Math.PI / 2;
+}
+
+const part = (a) => a - Math.floor(a); // of a turn, 0 to 1
+
+// Tiles that lie round a circle must break somewhere, one ship under both its
+// neighbours. The break belongs where the circle is empty. It stays where it
+// was while that stretch is at least half as long as the longest, so that ships
+// do not change places each time one comes or goes. Places and break in turns.
+export function breakAt(tiles, old) {
+  const all = [...tiles].sort((a, b) => a - b);
+  let most = -1, best = 0, own = 0;
+  all.forEach((a, i) => {
+    const gap = i + 1 < all.length ? all[i + 1] - a : all[0] + 1 - a;
+    if (gap > most) { most = gap; best = part(a + gap / 2); }
+    if (old !== undefined && part(old - a) < gap) own = gap;
+  });
+  return own > 0 && own >= most / 2 ? old : best;
 }
 
 export function follow(memory, state, events, t) {
@@ -281,7 +298,7 @@ export function follow(memory, state, events, t) {
     // All go round alike, so its place among them is found once, when it comes.
     if (s.side === 'red' && o.planet !== null && (o.tile === null || o.planet !== was)) {
       const p = state.planets[o.planet], turns = (Math.atan2(o.y - p.y, o.x - p.x) - RULES.orbitSpeed.red * TICK * t) / TAU;
-      o.tile = turns - Math.floor(turns);
+      o.tile = part(turns);
     }
     o.free += ((o.planet === null ? 1 : 0) - o.free) * 0.07;
     o.surge *= 0.96;
@@ -296,6 +313,13 @@ export function follow(memory, state, events, t) {
     now[s.id] = o;
   }
   memory.ships = now;
+
+  const circles = {};
+  for (const s of state.ships) if (s.side === 'red' && now[s.id].planet !== null) (circles[now[s.id].planet] ??= []).push(now[s.id]);
+  for (const p in circles) {
+    const cut = memory.breaks[p] = breakAt(circles[p].map((o) => o.tile), memory.breaks[p]);
+    for (const o of circles[p]) o.lie = part(o.tile - cut);
+  }
 
   // Ships that have a planet to themselves shoot at the ground.
   const here = state.planets.map(() => 0), foes = state.planets.map(() => 0);
@@ -494,7 +518,7 @@ export function create(kit) {
       if (!photographed) { blend('off'); into(hulls); P.hull.use({}); full(); hulls.mip(); photographed = true; }
       for (const k in lists) lists[k].clear();
       const at = memory.ships, { planets } = state;
-      const lies = (s) => at[s.id].tile ?? high(s.id);
+      const lies = (s) => at[s.id].lie ?? high(s.id);
       const order = state.ships.filter((s) => at[s.id]).sort((p, q) => lies(p) - lies(q));
       for (const s of order) ship(s, at[s.id], t, planets, out);
       for (const f of memory.fx) {
