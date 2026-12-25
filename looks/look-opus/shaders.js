@@ -56,11 +56,11 @@ void main(){
   float dust=veil*(.45+.9*fine)*(1.-.65*lane);
   float side=smoothstep(-.75,.75,(p.x-640.)/640.+(w.x-.5)*1.3);
   vec3 cold=mix(vec3(.010,.050,.105),vec3(.030,.155,.225),fine), warm=mix(vec3(.085,.016,.032),vec3(.26,.060,.045),fine);
-  vec3 tint=mix(cold,warm,side)+vec3(.05,.022,.07)*(1.-abs(side*2.-1.));
-  vec3 col=vec3(.0022,.0034,.0075)+tint*dust*.62;
+  vec3 tint=mix(cold,warm,side)+vec3(.026,.018,.085)*(1.-abs(side*2.-1.));
+  vec3 col=vec3(.0022,.0034,.0075)+tint*dust*dust*.95;
   // Edges of the clouds that face the sun.
   float toward=fbm((p-normalize(fs)*26.)/360.*1.5+w*2.2);
-  col+=vec3(1.,.55,.26)*clamp((a-toward)*2.4,0.,1.)*veil*(.03+.36*sunward);
+  col+=vec3(1.,.55,.26)*clamp((a-toward)*2.4,0.,1.)*veil*(.02+.22*sunward);
   float clear=1.-dust*.75;
   col+=(stars(p,17.,.22,.42)+stars(p+400.,46.,.35,.72)+stars(p+90.,170.,.3,1.15))*clear;
   // The great ring, edge on to the light: fine arcs that cross the sky.
@@ -68,7 +68,7 @@ void main(){
   float band=smoothstep(1770.,1800.,rr)*smoothstep(2010.,1960.,rr)*(1.-.92*smoothstep(8.,0.,abs(rr-1886.)-3.));
   float groove=.35+.65*vn(vec2(rr*.32,1.))*vn(vec2(rr*.09,4.))*2.2+.22*vn(vec2(rr*1.7,9.));
   float grit=.8+.4*vn(p*1.3);
-  vec3 ringc=mix(vec3(.09,.19,.28),vec3(.27,.10,.10),side)+vec3(.42,.27,.17)*exp(-abs(fs.x)/240.)*.55;
+  vec3 ringc=mix(vec3(.09,.19,.28),vec3(.27,.10,.10),side)+vec3(.34,.23,.18)*exp(-abs(fs.x)/200.)*.4;
   float ring=band*groove*grit;
   col=mix(col,col*.35,band*.45)+ringc*ring*.085;
   dust=max(dust*.8,ring*.55);
@@ -100,7 +100,7 @@ void main(){
   float ang=atan(fs.x,-fs.y); float above=smoothstep(-3.,2.,up);
   float rays=pow(vn(vec2(ang*9.,2.)),2.)*.8+pow(vn(vec2(ang*31.,7.)),3.)*.7;
   float disc=smoothstep(12.,10.5,length(p-vec2(640.,492.)));
-  col+=above*vec3(1.,.72,.40)*(rays*exp(-ds/95.)*.20+.30*exp(-ds/34.)+.030*exp(-ds/150.));
+  col+=above*vec3(1.,.72,.40)*(rays*exp(-ds/80.)*.17+.30*exp(-ds/34.)+.030*exp(-ds/150.));
   col+=above*disc*vec3(16.,11.5,7.);
   col+=vec3(1.,.68,.38)*nearer*exp(-abs(up)/2.2)*2.2;
   o=vec4(col,clamp(dust,0.,1.)); }`;
@@ -128,7 +128,7 @@ export const PLANET_VS = `layout(location=0) in vec4 a; layout(location=1) in ve
 out vec2 q; flat out vec4 A,B,D; ${PLACE}
 void main(){ q=corner()*2.6; A=a;B=b;D=c; gl_Position=place(a.xy+q*a.z); }`;
 export const PLANET_FS = `in vec2 q; flat in vec4 A,B,D; out vec4 o; uniform sampler2D light,tile; uniform vec4 view; uniform float t,dot1; ${NOISE}${SUNP}
-vec3 own(float s){ return s<.5?vec3(.10,.50,1.):s<1.5?vec3(1.,.055,.04):vec3(.42,.46,.52); }
+vec3 own(float s){ return s<.5?vec3(.10,.50,1.):s<1.5?vec3(1.,.035,.022):vec3(.42,.46,.52); }
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,-s,s,c); }
 void main(){
   float r=length(q), px=dot1/A.z, R=A.z; vec2 P=A.xy+q*A.z;
@@ -195,9 +195,9 @@ void main(){
   float done=B.z<72.?smoothstep(.5,-.1,front):1., mark=0., dim=0.;
   if(B.x<.5){ mark=smoothstep(aa,-aa,abs(d-3.2)-.85)+.75*smoothstep(aa,-aa,abs(d-6.)-.38); dim=mark; }
   else if(B.x<1.5){ float nT=floor(R*.42); float tooth=abs(fract(an*nT)-.5)*2.; float hgt=mix(-2.,4.4,1.-tooth*1.25);
-    mark=smoothstep(aa,-aa,abs(d-3.1)-1.1)+smoothstep(aa,-aa,d-3.-hgt)*smoothstep(-aa,aa,d-3.); mark=min(mark,1.); dim=mark; }
-  else { float nT=floor(R*.55); mark=smoothstep(aa,-aa,length(vec2((fract(an*nT)-.5)*6.28*(R+3.4)/nT,d-3.4))-.8)*.7; dim=mark; hold=1.; }
-  vec3 mc=B.x>1.5?vec3(.40,.44,.50):mix(mine*1.12,vec3(1.),.05);
+    mark=smoothstep(aa,-aa,abs(d-2.9)-.8)+smoothstep(aa,-aa,d-3.-hgt)*smoothstep(-aa,aa,d-3.); mark=min(mark,1.); dim=mark; }
+  mark*=1.; if(B.x>1.5){ float nT=floor(R*.55); mark=smoothstep(aa,-aa,length(vec2((fract(an*nT)-.5)*6.28*(R+3.4)/nT,d-3.4))-.8)*.7; dim=mark; hold=1.; }
+  vec3 mc=B.x>1.5?vec3(.40,.44,.50):mine*1.25;
   float m1=mark*done*hold, m2=dim*done*(1.-hold)*.16; col=col*(1.-m1*.8)+mc*(m1*1.25+m2); al=max(al,m1*.9);
   // A raised shield: a shell of plates.
   if(D.y>.01){ float s=(d-21.)/1.; float shell=exp(-abs(s)*.55)+.10*smoothstep(0.,-20.,-abs(s+12.))+.0; float cells=.6+.4*step(.12,abs(fract(an*18.+t*.002)-.5));
@@ -207,7 +207,7 @@ void main(){
 // Trails. a: from to, b: half widths, brightness at each end, c: colour, softness
 export const TRAIL_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out float s; out vec4 col; ${PLACE}
 void main(){ vec2 k=corner(); float e=k.x*.5+.5; vec2 d=normalize(a.zw-a.xy+1e-5); vec2 p=mix(a.xy,a.zw,e)+vec2(-d.y,d.x)*k.y*mix(b.x,b.y,e); s=k.y; col=vec4(c.rgb*mix(b.z,b.w,e),0.); gl_Position=place(p); }`;
-export const TRAIL_FS = `in float s; in vec4 col; out vec4 o; void main(){ float f=1.-s*s; o=vec4(col.rgb*(f*f*.8+pow(f,9.)*.9),0.); }`;
+export const TRAIL_FS = `in float s; in vec4 col; out vec4 o; void main(){ float f=1.-s*s; o=vec4(col.rgb*(f*f*.8+pow(f,9.)*.5),0.); }`;
 
 // Ships, and the pieces of them. a: x y heading roll, b: side, whose, hurt, piece
 // c: pivot, heat, fade
@@ -245,8 +245,8 @@ void main(){
   vec3 ll=normalize(vec3(clamp(ld,-2.,2.),.55)); float bl=max(dot(n,ll),0.);
   vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.05+.06))*mix(.2,1.,ao)*(B.w>-.5?.38:1.)+(sunc*sp*.30+lit*pow(bl,12.)*.15)*metal*ao;
   float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.55,.09,.05):vec3(.05))*rim*.55;
-  col+=(fire*1.9+.25)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
-  if(B.z>0.) { float sc=smoothstep(.62-.25*B.z,.72,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(3.,.8,.12)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
+  col+=(fire*1.7+.06)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
+  if(B.z>0.) { float sc=smoothstep(.70-.20*B.z,.78,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(1.9,.42,.05)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
   col+=vec3(5.,1.5,.25)*(edge*edge*D.z*1.4+D.z*D.z*.08)*step(-.5,B.w);
   float k=1.; if(B.w>-.5) k=D.w;
   float shadow=halo*.62*(1.-cov);
@@ -256,7 +256,7 @@ void main(){
 export const FX_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out vec2 q; flat out vec4 B,K; flat out vec2 at,sz; ${PLACE}
 void main(){ q=corner(); float s=sin(b.x),co=cos(b.x); vec2 g=q*a.zw; at=a.xy; sz=a.zw; B=b;K=c; gl_Position=place(a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y)); }`;
 export const FX_FS = `in vec2 q; flat in vec4 B,K; flat in vec2 at,sz; out vec4 o; uniform sampler2D tile,light; uniform vec4 view; uniform float dot1; ${SUNP}
-vec3 burn(float h){ return vec3(1.,.42,.10)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.86,.62)*pow(max(h,0.),5.)*3.6; }
+vec3 burn(float h){ return vec3(1.,.42,.10)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.86,.62)*pow(max(h,0.),6.)*2.4; }
 void main(){ float k=B.y, r=length(q), a=B.z;
   if(k<.5){ float f=max(0.,1.-r); o=vec4(K.rgb*K.a*(f*f*f*.8+pow(f,12.)*2.5),0.); }                       // a glow
   else if(k<1.5){ float x=q.x*.5+.5; float f=max(0.,1.-q.y*q.y); o=vec4(K.rgb*K.a*f*f*x*x*(1.-smoothstep(.85,1.,x)),0.); }  // a spark, head first
@@ -275,7 +275,7 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     float den=smoothstep(.30,.72,n*(1.25-.35*a)-r*.32)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb;
     o=vec4((vec3(.050,.046,.052)+vec3(.60,.42,.27)*clamp((n-m)*2.6+.10,0.,1.)+l*.16)*K.rgb*den,den*.72); }
   else if(k<4.5){ // a ring of pressure, thin and broken
-    float w=K.a, an=atan(q.y,q.x); float tear=.45+.9*texture(tile,vec2(an*.318+B.w,B.w)).r; float e=(r-.93)*sz.x; float g=exp(-abs(e)/max(.7,sz.x*.022*(1.+a)))+.22*smoothstep(.45,.93,r)*step(r,.93)*(1.-a); 
+    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/max(.7,sz.x*.022*(1.+a)))+.22*smoothstep(.45,.93,r)*step(r,.93)*(1.-a); 
     o=vec4(K.rgb*w*g*tear*step(r,1.),0.); }
   else if(k<5.5){ float e=max(0.,1.-abs(q.y)); float en=smoothstep(1.,.86,abs(q.x)); o=vec4((K.rgb*pow(e,3.)+vec3(1.)*pow(e,14.)*1.4)*K.a*en,0.); } // a beam
   else { // a glare: a hard core with long thin arms
@@ -298,7 +298,7 @@ void main(){ vec2 p=view.xy+vec2(uv.x,1.-uv.y)*view.zw; vec2 b=bend(p,w0)+bend(p
   vec3 c=texture(scene,u).rgb+texture(bloom,u).rgb*.24;
   float v=length((uv-.5)*vec2(1.,.8)); c*=1.-.55*smoothstep(.35,.85,v);
   c*=1.12; float top=max(c.r,max(c.g,c.b)); c=mix(c,vec3(top),smoothstep(1.4,9.,top)*.55); // the hottest light goes white
-  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=clamp(mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.16),0.,1.); c=pow(c,vec3(1./2.05));
   c+=(h(gl_FragCoord.xy+fract(t*.618)*91.)-.5)*.018; o=vec4(c,1.); }`;
 
 // Numbers and bars, over everything. a: x y half sizes, b: digit (-1 a bar), c: colour

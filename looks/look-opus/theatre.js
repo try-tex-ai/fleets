@@ -178,18 +178,18 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
   const cx = x + f.vx * slow(a) * 0.6, cy = y + f.vy * slow(a) * 0.6;
   if (a < 60) trail({ trails: out.trails }, f.side, x, y, f.h, f.past, 0.6 * (1 - a / 60));
   // The flash, and its light on everything near.
-  if (a < 13) {
-    const k = (1 - a / 13) ** 2;
+  if (a < 10) {
+    const k = (1 - a / 10) ** 2;
     fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.05 * k);
   }
   const l = a < 4 ? 1.2 : Math.exp(-(a - 4) / 15) * (0.85 + 0.3 * hash(f.n, t));
   if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); lights.add(cx, cy, 55 * z, 0, c[0] * l, c[1] * l, c[2] * l, 0); }
   // Fire in four bursts, the first the largest.
   for (let i = 0; i < 5; i++) {
-    const b = a - [0, 3, 6, 11, 17][i], life = [40, 34, 32, 30, 26][i];
+    const b = a - [0, 3, 6, 11, 17][i], life = [52, 42, 38, 34, 30][i];
     if (b < 0 || b >= life) continue;
-    const g = hash(f.n, 20 + i) * TAU, off = i ? 5 + 7 * hash(f.n, 30 + i) : 0, r = (i ? 6 + 5 * hash(f.n, 40 + i) : 15.5) * z * (0.35 + 0.65 * ease(b / life * 1.5));
-    fire.add(cx + Math.cos(g) * off * (1 + b / 60), cy + Math.sin(g) * off * (1 + b / 60), r, r, g, BALL, b / life, hash(f.n, 50 + i), ...c, 1.1);
+    const g = hash(f.n, 20 + i) * TAU, off = i ? 5 + 7 * hash(f.n, 30 + i) : 0, r = (i ? 8 + 5 * hash(f.n, 40 + i) : 19) * z * (0.35 + 0.65 * ease(b / life * 1.5));
+    fire.add(cx + Math.cos(g) * off * (1 + b / 60), cy + Math.sin(g) * off * (1 + b / 60), r, r, g, BALL, b / life, hash(f.n, 50 + i), ...c, 1);
   }
   for (let i = 0; i < 3; i++) {
     const b = a - 12 - i * 7, life = 135 - i * 15;
@@ -197,7 +197,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     const g = hash(f.n, 60 + i) * TAU, m = 4 + b * 0.09, r = (9 + 12 * ease(b / life)) * z;
     smoke.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, r, r, g + b * 0.004, SMOKE, b / life, hash(f.n, 70 + i), 1, 1, 1, Math.min(1, b / 10) * (1 - b / life) ** 1.3 * 0.95);
   }
-  if (a < 20) fx.add(x, y, 9 + 38 * z * ease(a / 20), 9 + 38 * z * ease(a / 20), 0, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 0.62 * (1 - a / 20) ** 1.4);
+  if (a < 20) fx.add(x, y, 10 + 46 * z * ease(a / 20), 4 + 17 * z * ease(a / 20), 0.12, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 1.5 * (1 - a / 20) ** 1.4);
   for (let i = 0; i < 16; i++) {
     const life = 18 + 44 * hash(f.n, 100 + i);
     if (a >= life) continue;
