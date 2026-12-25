@@ -76,9 +76,9 @@ vec4 nebula(vec2 mp) {
   dens = dens * sqrt(dens);
   float fil = smoothstep(0.66, 0.96, rid) * dens;
   float dust = smoothstep(0.45, 0.8, c2) * smoothstep(0.35, 0.7, c1) * (0.35 + 0.65 * band);
-  vec3 cool = mix(vec3(0.0022, 0.0055, 0.0160), vec3(0.055, 0.320, 0.680), dens);
+  vec3 cool = mix(vec3(0.0022, 0.0055, 0.0160), vec3(0.070, 0.400, 0.850), dens);
   cool = mix(cool, vec3(0.22, 0.62, 0.95), fil * 0.55);
-  vec3 warm = mix(vec3(0.0090, 0.0030, 0.0085), vec3(0.600, 0.095, 0.140), dens);
+  vec3 warm = mix(vec3(0.0090, 0.0030, 0.0085), vec3(0.780, 0.120, 0.180), dens);
   warm = mix(warm, vec3(1.00, 0.42, 0.20), fil * 0.55);
   vec3 col = mix(cool, warm, side);
   col += vec3(0.16, 0.08, 0.34) * dens * band * 0.5;
@@ -165,7 +165,7 @@ void main() {
   vec3 glow = u_atmo * (0.04 + 0.55 * lit) * exp(-max(dpx, 0.0) / (1.2 + 0.07 * R));
   float ang = atan(v_q.y, v_q.x);
   float m = mix(mark(u_mark.y, dpx, ang), mark(u_mark.x, dpx, ang), u_mark.z) * u_mark.w;
-  vec3 ring = u_own * m * 1.35 + vec3(m * m * 0.06);
+  vec3 ring = u_own * m * 1.15 + vec3(m * m * 0.05);
   glow += u_own * 0.14 * exp(-max(dpx, 0.0) / 2.5) * u_mark.w * step(0.5, u_mark.x);
   glow *= 1.0 + 1.2 * u_flash + 0.9 * u_pulse;
 
@@ -184,23 +184,24 @@ void main() {
   float den = max(nr.x * nr.x + nr.z * nr.z, 1e-4);
   vec2 gl = vec2(nr.z * dx3.x - nr.x * dx3.z, nr.z * dy3.x - nr.x * dy3.z) / den;
   vec2 ga = vec2(dx3.y, dy3.y) / max(cos(lat), 0.08);
-  #define S(u) textureGrad(u_noise, (u), vec2(gl.x, ga.x) * (u), vec2(gl.y, ga.y) * (u))
-
   vec3 col = vec3(0.0);
   if (r < 1.0 + 2.0 * aa / R) {
     vec2 so = vec2(seed * 0.37, seed * 0.61);
+    // the noise is looked up with these gradients, so it stays sharp under any zoom
+    vec2 dux = vec2(gl.x, ga.x), duy = vec2(gl.y, ga.y);
+    #define S(k) textureGrad(u_noise, uv * (k) + so, dux * (k), duy * (k))
     vec3 alb; vec3 emi = vec3(0.0); float spec = 0.0, bump = 0.0, lights = 0.0;
     if (u_def.x < 0.5) {
-      float h1 = S(uv * vec2(2.0, 1.0) + so).r;
-      float h2 = S(uv * vec2(6.0, 3.0) + so * 1.7).g;
-      float rd = S(uv * vec2(4.0, 2.0) + so * 2.3).b;
+      float h1 = S(vec2(2.0, 1.0)).r;
+      float h2 = S(vec2(6.0, 3.0)).g;
+      float rd = S(vec2(4.0, 2.0)).b;
       alb = mix(u_a, u_b, smoothstep(0.3, 0.75, h1));
       alb = mix(alb, u_c3, smoothstep(0.55, 0.9, rd) * 0.7);
       alb *= 0.75 + 0.5 * h2;
       bump = h2;
     } else if (u_def.x < 1.5) {
-      float h1 = S(uv * vec2(2.0, 1.0) + so).r;
-      float h2 = S(uv * vec2(8.0, 4.0) + so * 1.9).g;
+      float h1 = S(vec2(2.0, 1.0)).r;
+      float h2 = S(vec2(8.0, 4.0)).g;
       float land = smoothstep(0.50, 0.56, h1 + (h2 - 0.5) * 0.22);
       vec3 sea = mix(u_a, u_a * 2.2 + 0.02, smoothstep(0.36, 0.5, h1));
       vec3 gnd = mix(u_b, u_c3, smoothstep(0.56, 0.8, h1 + (h2 - 0.5) * 0.3));
@@ -209,23 +210,22 @@ void main() {
       alb = mix(alb, vec3(0.9, 0.95, 1.0), ice);
       spec = (1.0 - land) * (1.0 - ice);
       bump = land * h2;
-      vec2 cu = uv * vec2(3.0, 1.5) + so * 3.1 + vec2(u_tick * 0.00035, 0.0);
-      float cl = S(cu).g * 0.75 + S(cu * 2.3 + 0.3).a * 0.35;
+      float cl = S(vec2(3.0, 1.5) + vec2(u_tick * 0.00035, 0.0)).g * 0.75 + S(vec2(6.9, 3.45)).a * 0.35;
       float cloud = smoothstep(1.0 - u_def.w, 1.22 - u_def.w, cl);
       alb = mix(alb, vec3(0.72, 0.76, 0.82), cloud * 0.9);
       spec *= 1.0 - cloud;
       lights = land * (1.0 - ice) * (1.0 - cloud) * smoothstep(0.4, 0.7, h2);
     } else if (u_def.x < 2.5) {
-      float t1 = S(uv * vec2(1.0, 3.0) + so).g - 0.5;
-      float t2 = S(uv * vec2(4.0, 6.0) + so * 1.3).r - 0.5;
+      float t1 = S(vec2(1.0, 3.0)).g - 0.5;
+      float t2 = S(vec2(4.0, 6.0)).r - 0.5;
       float bl = lat * 7.0 + t1 * 1.6 + t2 * 0.5;
       alb = mix(u_a, u_b, smoothstep(0.15, 0.85, 0.5 + 0.5 * sin(bl)));
       alb = mix(alb, u_c3, smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(bl * 3.0 + t2 * 4.0)) * 0.45);
-      alb *= 0.8 + 0.4 * S(uv * vec2(6.0, 9.0) + so).a;
+      alb *= 0.8 + 0.4 * S(vec2(6.0, 9.0)).a;
     } else {
-      float h1 = S(uv * vec2(2.0, 1.0) + so).r;
-      float rd = S(uv * vec2(5.0, 2.5) + so * 1.3).b;
-      float h2 = S(uv * vec2(9.0, 4.5) + so * 2.1).a;
+      float h1 = S(vec2(2.0, 1.0)).r;
+      float rd = S(vec2(5.0, 2.5)).b;
+      float h2 = S(vec2(9.0, 4.5)).a;
       alb = mix(u_a, u_b, smoothstep(0.3, 0.8, h1));
       float crack = smoothstep(0.62, 0.9, rd);
       float sea = smoothstep(0.62, 0.75, h1 + (h2 - 0.5) * 0.2);
@@ -241,9 +241,9 @@ void main() {
     surf += vec3(1.0, 0.95, 0.85) * pow(max(dot(n2, hv), 0.0), 48.0) * spec * 2.0 * day;
     surf += u_atmo * pow(1.0 - z, 3.0) * (0.04 + 0.55 * day);
     float night = 1.0 - smoothstep(-0.15, 0.12, nl);
-    float lt = pow(S(uv * vec2(22.0, 11.0) + so).a, 4.0) * lights;
+    float lt = pow(S(vec2(22.0, 11.0)).a, 4.0) * lights;
     surf += u_own * lt * night * 3.2 * u_mark.w * step(u_mark.x, 1.5);
-    float sg = pow(S(uv * vec2(6.0, 3.0) + so * 0.7).b, 3.0);
+    float sg = pow(S(vec2(6.0, 3.0)).b, 3.0);
     surf += u_siegeCol * sg * u_siege * 5.0 * (0.55 + 0.45 * sin(u_tick * 0.5 + sg * 25.0));
     surf = mix(surf, u_own * 1.8 + 0.3, u_flash * 0.6);
     col = surf;

@@ -263,7 +263,7 @@ function assemble() {
     const lastTick = alive ? now : r.buf[4];
     const twin = r.kind === 0 || r.kind === 2;
     const width = twin ? 0.95 : r.kind === 1 ? 1.8 : 1.2;
-    const sweep = r.flying ? TRAIL_TICKS : TRAIL_TICKS * 0.4;   // slower round a planet: a shorter wake
+    const sweep = r.flying ? TRAIL_TICKS : TRAIL_TICKS * 0.3;   // slower round a planet: a shorter wake
     for (let e = 0; e < (twin ? 2 : 1); e++) {
       const off = e * 2;
       const headAge = alive ? 0 : (now - lastTick) / sweep;
@@ -328,7 +328,7 @@ function assemble() {
   }
   for (const q of fx.pops) {
     const age = now - q.b;
-    if (age >= 0 && age < 26) glow(q.x, q.y, 13, SIDE[q.side], 2.4 * Math.exp(-age / 6), 0.5);
+    if (age >= 0 && age < 26) glow(q.x, q.y, 12, SIDE[q.side], 1.5 * Math.exp(-age / 6), 0.5);
   }
 
   // figures: how many ships circle each world, over the ships
