@@ -30,7 +30,7 @@ test('when the match ends the drawn ships go on, with no jump, and the match is 
   const usual = furthest(before, places(memory));
   state.over = { winner: 'blue', loser: 'red', reason: '', tick: state.tick };
   const kept = JSON.stringify(state);
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 4000; i++) {
     const was = places(memory);
     run.follow();
     const now = places(memory), far = furthest(was, now);
