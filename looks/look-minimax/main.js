@@ -165,7 +165,6 @@ function fit() {
 }
 
 let play;
-window.__look = { gl, targets: () => targets, L, cam, canvas, atlas, get play() { return play; }, off: {} };   // for the probe
 // ---- gathering one frame -------------------------------------------------------
 const fr = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const counts = [];
@@ -405,26 +404,23 @@ function render() {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
   gl.viewport(0, 0, T.scene.w, T.scene.h);
-  const off = window.__look.off;
   gl.disable(gl.BLEND);
-  if (!off.sky) {
-    if (skyDirty) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.sky.fbo);
-      gl.viewport(0, 0, T.sky.w, T.sky.h);
-      use(P.sky); gl.bindTexture(gl.TEXTURE_2D, noiseTex); full();
-      skyDirty = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
-    }
-    use(P.copy); gl.bindTexture(gl.TEXTURE_2D, T.sky.tex); full();
+  if (skyDirty) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.sky.fbo);
+    gl.viewport(0, 0, T.sky.w, T.sky.h);
+    use(P.sky); gl.bindTexture(gl.TEXTURE_2D, noiseTex); full();
+    skyDirty = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
   }
+  use(P.copy); gl.bindTexture(gl.TEXTURE_2D, T.sky.tex); full();
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  if (!off.planet) { use(P.planet); gl.bindVertexArray(quadVao); drawPlanets(); }
+  use(P.planet); gl.bindVertexArray(quadVao); drawPlanets();
 
   gl.blendFunc(gl.ONE, gl.ONE);
   use(P.trail); gl.uniform3fv(P.trail.u.u_pal, PAL);
-  if (ribbons && !off.trail) {
+  if (ribbons) {
     gl.bindBuffer(gl.ARRAY_BUFFER, trail.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail.data, 0, ribbons * TRAIL_N * 2 * 5);
     gl.bindVertexArray(trail.vao);
@@ -432,10 +428,13 @@ function render() {
   }
 
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SHIP_LIGHT); if (!off.ship) L.ship.draw();
+  use(P.ship); gl.uniform3f(P.ship.u.u_sun, SUN[0], SUN[1], SHIP_LIGHT); L.ship.draw();
 
   gl.blendFunc(gl.ONE, gl.ONE);
-  use(P.glow); if (!off.fx) { L.glow.draw(); use(P.streak); L.streak.draw(); use(P.boom); gl.uniform3fv(P.boom.u.u_pal, PAL); L.boom.draw(); use(P.ring); L.ring.draw(); }
+  use(P.glow); L.glow.draw();
+  use(P.streak); L.streak.draw();
+  use(P.boom); gl.uniform3fv(P.boom.u.u_pal, PAL); L.boom.draw();
+  use(P.ring); L.ring.draw();
 
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   use(P.glow); L.plate.draw();
@@ -443,7 +442,6 @@ function render() {
 
   // bloom: take the bright parts down, then bring them back up softer
   gl.disable(gl.BLEND);
-  if (!off.bloom) {
   let src = T.scene;
   for (let i = 0; i < T.bloom.length; i++) {
     const dst = T.bloom[i];
@@ -474,7 +472,6 @@ function render() {
     gl.uniform1f(P.up.u.u_gain, 0.65);
     full();
   }
-  }
 
   gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -492,7 +489,6 @@ function render() {
 function draw() {
   fit();
   assemble();
-  if (window.__look.after) window.__look.after();
   render();
 }
 
@@ -547,7 +543,7 @@ if (stepMode) {
     warm();
     window.fleets = api();
     window.addEventListener('resize', () => draw());
-    let last = null, acc = 0, late = 0, frames = 0;
+    let last = null, acc = 0, frames = 0;
     const frame = (time) => {
       if (last !== null) acc += Math.min(0.1, (time - last) / 1000);
       // a phone that cannot keep up gets a smaller picture to draw, never a smaller canvas
