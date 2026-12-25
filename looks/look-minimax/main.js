@@ -454,9 +454,10 @@ function render() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, canvas.width, canvas.height);
   use(P.final);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.scene.tex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.bloom[0].tex);
   gl.uniform1i(P.final.u.u_scene, 0); gl.uniform1i(P.final.u.u_bloom, 1);
-  gl.uniform1f(P.final.u.u_bloomAmt, 0.36);
+  gl.uniform1f(P.final.u.u_bloomAmt, 0.5);
   gl.uniform1f(P.final.u.u_tick, t);
   full();
   gl.activeTexture(gl.TEXTURE0);

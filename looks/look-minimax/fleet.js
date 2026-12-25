@@ -42,13 +42,15 @@ float tube(vec2 p, float r1, float r2, float h) {
 // a straight edge a->b; negative on the side where c0 lies
 float edge(vec2 p, vec2 a, vec2 b, vec2 c0) {
   vec2 e = b - a, n = normalize(vec2(e.y, -e.x));
-  if (dot(n, a - c0) > 0.0) n = -n;
+  if (dot(n, a - c0) < 0.0) n = -n;   // make n point away from c0
   return dot(p - a, n);
 }
 float quad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, vec2 c0) {
+  c0 = (a + b + c + d) * 0.25;
   return max(max(edge(p, a, b, c0), edge(p, b, c, c0)), max(edge(p, c, d, c0), edge(p, d, a, c0)));
 }
 float penta(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, vec2 e, vec2 c0) {
+  c0 = (a + b + c + d + e) * 0.2;
   return max(max(max(edge(p, a, b, c0), edge(p, b, c, c0)), max(edge(p, c, d, c0), edge(p, d, e, c0))), edge(p, e, a, c0));
 }
 float groove(float x, float at) { float t = (x - at) / 0.17; return exp(-t * t); }
@@ -78,7 +80,7 @@ vec3 model(vec2 p, bool red) {
   } else {
     // A round nose, broad wings swept back, an engine pod on each wing.
     float dF = tube(vec2(q.y, q.x + 6.0), 2.45, 1.7, 16.6);
-    float dW = quad(q, vec2(4.2, 2.0), vec2(-2.6, 5.9), vec2(-6.9, 5.6), vec2(-6.6, 2.0), vec2(0.0, 4.0)) - 0.6;
+    float dW = quad(q, vec2(4.0, 2.0), vec2(-4.2, 5.9), vec2(-6.9, 5.7), vec2(-6.6, 2.0), vec2(0.0, 4.0)) - 0.6;
     float dN = tube(vec2(q.y - 3.5, -q.x - 3.0), 1.3, 1.7, 7.3);
     dN = max(dN, -(q.x + 11.5));
     vec2 ce = (q - vec2(5.8, 0.0)) / vec2(2.6, 1.15);
@@ -136,15 +138,15 @@ void main() {
       float e1 = edge(q, vec2(4.4, 0.0), vec2(11.6, 2.25), vec2(7.0, 2.6));
       float slit = (1.0 - smoothstep(0.26 - aa, 0.26 + aa, abs(e1 + 1.1))) * step(5.2, q.x) * step(e1, -0.3);
       lamp = exp(-pow(length((q - vec2(-11.7, 0.0)) / vec2(1.5, 2.3)), 2.0) * 1.5);
-      emi += side * (slit * 1.3 + lamp * 1.2) + vec3(1.0, 0.95, 0.88) * lamp * lamp * 1.4;
+      emi += side * (slit * 1.1 + lamp * 0.8) + vec3(1.0, 0.95, 0.88) * lamp * lamp * 0.9;
     } else {
       alb = mat < 0.5 ? vec3(0.13, 0.30, 0.78) : mat < 1.5 ? vec3(0.42, 0.62, 0.95) : mat < 2.5 ? vec3(0.30, 0.46, 0.80) : vec3(0.02, 0.06, 0.14);
       if (mat > 2.5) gloss = 2.6;
-      float e1 = edge(q, vec2(4.2, 2.0), vec2(-2.6, 5.9), vec2(0.0, 4.0));
+      float e1 = edge(q, vec2(4.0, 2.0), vec2(-4.2, 5.9), vec2(0.0, 4.0));
       float strip = (1.0 - smoothstep(0.24 - aa, 0.24 + aa, abs(e1 + 1.3))) * step(2.4, q.y);
       lamp = exp(-pow(length((q - vec2(-11.4, 3.5)) / vec2(1.3, 1.35)), 2.0) * 1.5);
       vec2 wt = q - vec2(-5.2, 6.0);
-      emi += side * (strip * 1.3 + lamp * 1.2 + exp(-dot(wt, wt) / 0.35) * 1.8) + vec3(1.0, 0.95, 0.88) * lamp * lamp * 1.4;
+      emi += side * (strip * 1.1 + lamp * 0.8 + exp(-dot(wt, wt) / 0.35) * 1.6) + vec3(1.0, 0.95, 0.88) * lamp * lamp * 0.9;
     }
     if (v_a.w > 1.5) {
       float g = dot(alb, vec3(0.3, 0.5, 0.2));
@@ -153,10 +155,10 @@ void main() {
     }
     // hurt ships: scorched plates and embers
     float dmg = 1.0 - v_b.x;
-    float nz = texture(u_noise, p * 0.011 + vec2(seed * 0.137, seed * 0.291)).a;
+    float nz = texture(u_noise, p * 0.021 + vec2(seed * 0.137, seed * 0.291)).a;
     float hurt = smoothstep(0.15, 0.7, dmg);
-    alb *= 1.0 - 0.65 * smoothstep(0.45, 0.7, nz) * hurt;
-    emi += vec3(1.0, 0.30, 0.05) * 3.4 * smoothstep(0.62, 0.86, nz) * smoothstep(0.3, 0.9, dmg) * (0.55 + 0.45 * sin(u_tick * 0.9 + seed * 50.0));
+    alb *= 1.0 - 0.6 * smoothstep(0.50, 0.72, nz) * hurt;
+    emi += vec3(1.0, 0.32, 0.06) * 2.6 * smoothstep(0.70, 0.90, nz) * smoothstep(0.3, 0.9, dmg) * (0.55 + 0.45 * sin(u_tick * 0.9 + seed * 50.0));
 
     float ndl = max(dot(n, L), 0.0);
     col = alb * (vec3(1.0, 0.94, 0.84) * 1.15 * ndl * sh + vec3(0.06, 0.08, 0.14) + side * 0.06);
@@ -170,13 +172,13 @@ void main() {
   float flick = 0.88 + 0.12 * sin(u_tick * 1.7 + seed * 12.9898);
   float es = red ? 1.5 : 1.0;
   vec2 dp = q - (red ? vec2(-12.2, 0.0) : vec2(-11.6, 3.5));
-  float len = (3.5 + 3.0 * v_c.x + 7.0 * v_b.y) * flick * (red ? 1.25 : 1.0);
+  float len = (3.0 + 2.5 * v_c.x + 4.5 * v_b.y) * flick * (red ? 1.25 : 1.0);
   float t = -dp.x / len;
   float wd = es * mix(1.55, 0.3, clamp(t, 0.0, 1.0));
   float prof = exp(-(dp.y * dp.y) / (wd * wd));
   float flame = prof * step(0.0, -dp.x) * pow(max(1.0 - t, 0.0), 1.3) * step(t, 1.0);
-  float halo = exp(-dot(dp, dp) / (5.0 * es * es)) * 0.22;
-  vec3 glow = (side * (halo + flame * 1.1) + vec3(1.0, 0.95, 0.9) * flame * prof * prof * 0.6 * max(1.0 - t * 1.6, 0.0)) * appear * (1.0 + 0.8 * v_b.y);
+  float halo = exp(-dot(dp, dp) / (5.0 * es * es)) * 0.16;
+  vec3 glow = (side * (halo + flame * 1.0) + vec3(1.0, 0.95, 0.9) * flame * prof * prof * 0.5 * max(1.0 - t * 1.6, 0.0)) * appear * (1.0 + 0.6 * v_b.y);
   o = vec4(col * alpha + glow, alpha);
 }`;
 

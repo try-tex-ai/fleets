@@ -74,13 +74,13 @@ vec4 nebula(vec2 mp) {
   float dens = smoothstep(0.62 - 0.30 * band, 0.95 - 0.25 * band, d);
   float fil = smoothstep(0.55, 0.92, rid) * dens;
   float dust = smoothstep(0.45, 0.8, c2) * smoothstep(0.35, 0.7, c1) * (0.35 + 0.65 * band);
-  vec3 cool = mix(vec3(0.008, 0.030, 0.085), vec3(0.016, 0.150, 0.360), dens);
+  vec3 cool = mix(vec3(0.006, 0.020, 0.060), vec3(0.010, 0.090, 0.230), dens);
   cool = mix(cool, vec3(0.10, 0.50, 0.85), fil * 0.5);
-  vec3 warm = mix(vec3(0.050, 0.010, 0.035), vec3(0.360, 0.050, 0.070), dens);
+  vec3 warm = mix(vec3(0.030, 0.007, 0.024), vec3(0.200, 0.030, 0.045), dens);
   warm = mix(warm, vec3(0.95, 0.36, 0.16), fil * 0.5);
   vec3 col = mix(cool, warm, side);
   col += vec3(0.20, 0.10, 0.42) * dens * band * 0.35;
-  col += mix(vec3(0.010, 0.017, 0.042), vec3(0.020, 0.012, 0.040), side) * (1.0 - dens) * (0.7 + 0.6 * c1);
+  col += mix(vec3(0.006, 0.010, 0.026), vec3(0.012, 0.007, 0.024), side) * (1.0 - dens) * (0.7 + 0.6 * c1);
   col *= 1.0 - 0.8 * dust;
   return vec4(col, dust);
 }
@@ -259,11 +259,14 @@ uniform vec2 u_texel;
 uniform float u_thresh, u_knee;
 out vec4 o;
 void main() {
-  vec2 h = u_texel * 0.5;
-  vec3 c = texture(u_src, v_uv).rgb * 4.0;
-  c += texture(u_src, v_uv - h).rgb + texture(u_src, v_uv + h).rgb;
-  c += texture(u_src, v_uv + vec2(h.x, -h.y)).rgb + texture(u_src, v_uv - vec2(h.x, -h.y)).rgb;
-  c *= 0.125;
+  // thirteen taps, so that a single hot pixel spreads round, not as a cross
+  vec2 t = u_texel;
+  vec3 a = texture(u_src, v_uv + t * vec2(-2.0, 2.0)).rgb, b = texture(u_src, v_uv + t * vec2(0.0, 2.0)).rgb, c2 = texture(u_src, v_uv + t * vec2(2.0, 2.0)).rgb;
+  vec3 d = texture(u_src, v_uv + t * vec2(-2.0, 0.0)).rgb, f = texture(u_src, v_uv + t * vec2(2.0, 0.0)).rgb;
+  vec3 g = texture(u_src, v_uv + t * vec2(-2.0, -2.0)).rgb, h = texture(u_src, v_uv + t * vec2(0.0, -2.0)).rgb, i = texture(u_src, v_uv + t * vec2(2.0, -2.0)).rgb;
+  vec3 j = texture(u_src, v_uv + t * vec2(-1.0, 1.0)).rgb, k = texture(u_src, v_uv + t * vec2(1.0, 1.0)).rgb;
+  vec3 l = texture(u_src, v_uv + t * vec2(-1.0, -1.0)).rgb, m = texture(u_src, v_uv + t * vec2(1.0, -1.0)).rgb;
+  vec3 c = texture(u_src, v_uv).rgb * 0.125 + (a + c2 + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
   if (u_thresh > 0.0) {
     float br = max(c.r, max(c.g, c.b));
     float knee = u_knee;
