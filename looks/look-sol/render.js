@@ -317,16 +317,15 @@ function drawNumber(c, number, x, y) {
   c.restore();
 }
 
-function label(c, p, count, side = p.owner, offset = 0) {
+function shield(c, p) {
+  c.lineWidth = 2.3;
+  c.strokeStyle = colors[p.owner].light;
+  disc(c, p.x, p.y, p.radius + 18);
+  c.stroke();
+}
+
+function badge(c, x, y, count, side, w) {
   const { light, rgb } = colors[side];
-  const x = p.x + offset, y = p.y - p.radius - 15;
-  if (p.shield && side === p.owner) {
-    c.lineWidth = 2.3;
-    c.strokeStyle = light;
-    disc(c, p.x, p.y, p.radius + 18);
-    c.stroke();
-  }
-  const w = count >= 100 ? 78 : 61;
   c.fillStyle = 'rgba(6,9,19,.92)';
   c.strokeStyle = `rgba(${rgb},.75)`;
   c.lineWidth = 1.15;
@@ -342,6 +341,21 @@ function label(c, p, count, side = p.owner, offset = 0) {
     c.fill();
   }
   drawNumber(c, count, x + 7, y);
+}
+
+function labels(c, p, counts, left, top, width) {
+  const bottom = top + width * 9 / 16;
+  const right = left + width;
+  if (p.x < left || p.x > right || p.y < top || p.y > bottom) return;
+  const sides = [p.owner, ...Object.keys(counts).filter(side => side !== p.owner && counts[side] > 0)];
+  const widths = sides.map(side => counts[side] >= 100 ? 78 : 61);
+  const span = widths.reduce((sum, w) => sum + w, (sides.length - 1) * 4);
+  const y = Math.max(top + 20, p.y - p.radius - 15);
+  let x = Math.max(left + 4, Math.min(p.x - widths[0] / 2, right - span - 4));
+  for (const [i, side] of sides.entries()) {
+    badge(c, x + widths[i] / 2, y, counts[side], side, widths[i]);
+    x += widths[i] + 4;
+  }
 }
 
 function tally(c, side, x, ships, planets, image) {
@@ -520,10 +534,8 @@ export function makeRenderer(canvas, planets) {
       fire(c, e, state.tick - e.tick, state.planets);
     }
     for (const p of state.planets) {
-      const count = counts[p.id];
-      const attackers = Object.keys(count).filter(side => side !== p.owner && count[side] > 0);
-      label(c, p, count[p.owner]);
-      for (const [i, side] of attackers.entries()) label(c, p, count[side], side, 65 + i * 65);
+      if (p.shield) shield(c, p);
+      labels(c, p, counts[p.id], left, top, width);
     }
     if (width === 1280 && left === 0 && top === 0) {
       const owned = { blue: 0, red: 0, neutral: 0 };
