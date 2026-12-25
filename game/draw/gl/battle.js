@@ -1,0 +1,417 @@
+// The battle: ships and their hulls, engines, trails, shots, explosions and
+// wreckage. Everything about them is in this file: see index.js for what it
+// is given and when it draws.
+//
+// How a ship leans, where it has been and what is still burning is
+// remembered from tick to tick as plain data (remember, follow), so the same
+// tick always gives the same picture. Colours are light: they add up, and
+// only the last pass (finish.js) turns them into what a screen can show.
+
+import { TAU, WHO, FIRE, hash, clamp, ease, SUNP, FULL_VS, PLACE } from './shared.js';
+
+// --- the hulls ---
+
+// The two hulls, modelled as solids and photographed once from above, at
+// seven angles of bank, into two pictures: how the surface faces, and what it
+// is made of. Lengths are the map's pixels: +x is the bow, +y starboard, +z up.
+//
+//   blue, the lancer:  a slim spindle with a glass bridge and a long gun,
+//                      between two engine pods on swept arms. Wide at the stern.
+//   red, the breaker:  an armoured block with two heavy jaws around an open
+//                      furnace, and one great engine. Wide at the bow.
+
+const ROLLS = 7, ROLL_STEP = 0.22; // radians of bank between pictures
+// The pictures measure 23.3 by 13.1 (blue) and 23.6 by 14.3 (red), at the
+// bank where each is widest. Drawn, both are made 24 long and 12.9 wide.
+const FIT = [[24 / 23.3, 12.9 / 13.13], [24 / 23.63, 12.9 / 14.33]];
+const HULL_CELL = [256, 144], HULL_BOX = [14, 7.875];
+
+const HULL_FS = `
+in vec2 uv;
+layout(location=0) out vec4 o0;
+layout(location=1) out vec4 o1;
+float cap(vec3 p, vec3 a, vec3 b, float ra, float rb){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)-mix(ra,rb,h); }
+float box(vec3 p, vec3 b, float r){ vec3 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r; }
+float ell(vec3 p, vec3 r){ float k0=length(p/r), k1=length(p/(r*r)); return k0*(k0-1.)/k1; }
+float cylx(vec3 p, float r, float h){ vec2 d=vec2(length(p.yz)-r, abs(p.x)-h); return min(max(d.x,d.y),0.)+length(max(d,0.)); }
+vec2 un(vec2 a, vec2 b){ return a.x<b.x?a:b; }
+// Each answers (distance, material).  1 plate, 2 side's paint, 3 dark metal,
+// 4 glass, 5 engine fire, 6 lamp
+vec2 lancer(vec3 p){
+  vec3 q=p; q.y=abs(q.y);
+  vec2 d=vec2(cap(q*vec3(1.,1.,1.15),vec3(-6.5,0.,0.),vec3(8.4,0.,-.1),2.35,1.0),1.);
+  d=un(d,vec2(cap(q,vec3(7.5,0.,0.),vec3(11.6,0.,0.),.62,.42),3.));             // the long gun
+  d=un(d,vec2(box(q-vec3(9.4,0.,0.),vec3(.45,.95,.8),.2),2.));                    // its collar
+  d=un(d,vec2(box(q-vec3(-3.4,0.,2.2),vec3(3.2,.55,.55),.2),2.));                 // the spine
+  d=un(d,vec2(ell(q-vec3(3.1,0.,1.7),vec3(2.5,1.25,1.15)),4.));                   // the bridge
+  vec3 w=q-vec3(-3.2,2.9,.1); w.x+=w.y*.55;
+  d=un(d,vec2(box(w,vec3(1.75,2.3,.38),.2),1.));                                  // swept arms
+  d=un(d,vec2(box(w-vec3(1.5,0.,.05),vec3(.42,2.2,.5),.15),2.));                  // their leading edge
+  d=un(d,vec2(cap(q,vec3(-8.2,4.85,0.),vec3(-.4,4.85,0.),1.5,1.15),1.));           // engine pods
+  d=un(d,vec2(cylx(q-vec3(-4.6,4.85,0.),1.68,.85),2.));                           // a painted band
+  d=un(d,vec2(cylx(q-vec3(.3,4.85,0.),1.2,.7),3.));                               // the intake
+  d=un(d,vec2(cylx(q-vec3(-9.7,4.85,0.),1.38,1.1),3.));                           // the nozzle
+  d=un(d,vec2(cylx(q-vec3(-10.9,4.85,0.),1.1,.35),5.));
+  d=un(d,vec2(box(q-vec3(-8.2,0.,1.),vec3(1.5,.28,2.1),.15),2.));                 // the tail fin
+  d=un(d,vec2(cylx(q-vec3(-8.7,0.,0.),1.2,.9),3.));
+  d=un(d,vec2(length(q-vec3(-.2,6.05,.5))-.34,6.));
+  return d;
+}
+vec2 breaker(vec3 p){
+  vec3 q=p; q.y=abs(q.y);
+  vec3 b=q; float taper=smoothstep(-7.,4.,b.x);
+  vec2 d=vec2(box(b-vec3(-1.4,0.,0.),vec3(5.,mix(2.,3.7,taper),2.),.7),1.);      // the armoured block
+  vec3 s=q-vec3(2.6,4.5,.2); s.xy=mat2(.96,.28,-.28,.96)*s.xy;
+  d=un(d,vec2(box(s,vec3(3.5,1.75,1.75),.55),2.));                                // shoulders
+  vec3 j=q-vec3(8.1,4.15,0.); j.xy=mat2(.97,-.24,.24,.97)*j.xy;
+  float w=mix(1.55,.55,smoothstep(-1.,3.9,j.x));
+  d=un(d,vec2(box(j,vec3(3.8,w,w*.9),.3),1.));                                    // the jaws
+  d=un(d,vec2(box(j-vec3(-.6,0.,1.2),vec3(1.7,.5,.5),.15),3.));
+  d=un(d,vec2(length(q-vec3(4.5,0.,.4))-1.95,5.));                                // the furnace
+  d=un(d,vec2(box(q-vec3(-1.6,0.,2.),vec3(2.5,1.5,.8),.4),2.));                   // the deckhouse
+  d=un(d,vec2(box(q-vec3(.6,.55,2.75),vec3(.35,.32,.3),.1),6.));                  // its eyes
+  d=un(d,vec2(box(q-vec3(-3.5,2.4,1.5),vec3(1.3,.55,.8),.2),3.));                 // vents
+  d=un(d,vec2(cylx(q-vec3(-7.8,0.,0.),2.45,2.),3.));                              // the great engine
+  d=un(d,vec2(cylx(q-vec3(-7.,0.,0.),2.75,.45),2.));
+  d=un(d,vec2(cylx(q-vec3(-10.4,0.,0.),2.85,.9),1.));
+  d=un(d,vec2(cylx(q-vec3(-11.3,0.,0.),2.2,.35),5.));
+  vec3 f=q-vec3(-7.6,3.4,0.); f.x+=f.y*.5;
+  d=un(d,vec2(box(f,vec3(1.2,1.4,.35),.15),2.));                                  // stub fins
+  return d;
+}
+float side;
+vec2 hull(vec3 p){ return side<.5?lancer(p):breaker(p); }
+void main(){
+  vec2 g=uv*vec2(2.,${ROLLS}.);
+  vec2 c=floor(g), f=fract(g);
+  side=c.x;
+  vec2 h=(f*2.-1.)*vec2(${HULL_BOX[0]}.,${HULL_BOX[1]});
+  float a=(c.y-${(ROLLS - 1) / 2}.)*${ROLL_STEP};
+  mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
+  vec3 ro=vec3(h,9.); vec2 hit=vec2(0.); float t=0., near=9.; bool on=false;
+  for(int i=0;i<44;i++){
+    vec3 p=ro-vec3(0.,0.,t); p.yz=r*p.yz;
+    hit=hull(p);
+    near=min(near,hit.x);
+    if(hit.x<.012){ on=true; break; }
+    t+=hit.x*.9;
+    if(t>15.) break;
+  }
+  float halo=exp(-max(near,0.)*1.7);
+  vec2 e2=smoothstep(vec2(1.),vec2(.86),abs(f*2.-1.));
+  halo*=e2.x*e2.y;
+  if(!on){ o0=vec4(0.); o1=vec4(0.,0.,0.,halo); return; }
+  vec3 p=ro-vec3(0.,0.,t); p.yz=r*p.yz;
+  vec2 e=vec2(.05,-.05);
+  vec3 n=normalize(e.xyy*hull(p+e.xyy).x+e.yyx*hull(p+e.yyx).x+e.yxy*hull(p+e.yxy).x+e.xxx*hull(p+e.xxx).x);
+  float ao=1.;
+  for(int i=1;i<5;i++){ float s=float(i)*.45; ao-=max(0.,s-hull(p+n*s).x)*.34/float(i); }
+  ao=clamp(ao,0.,1.);
+  // Seams between the plates, and a few darker ones.
+  float m=hit.y, shade=.78, paint=0., glow=0.;
+  float seam=min(abs(fract(p.x*.42+.2)-.5)/.42, abs(abs(p.y)-(side<.5?4.85:2.2))*1.4);
+  float cut=smoothstep(.05,.16,seam);
+  float plate=fract(sin(dot(floor(vec2(p.x*.42+.7,p.y*.6)),vec2(12.7,78.2)))*437.5);
+  if(m<1.5){ shade=mix(.6,.86,plate)*mix(.45,1.,cut); }
+  else if(m<2.5){ shade=mix(.7,.9,plate)*mix(.6,1.,cut); paint=1.; }
+  else if(m<3.5){ shade=.2+.1*step(.5,fract(p.x*1.6)); }
+  else if(m<4.5){ shade=.12; glow=.22; }
+  else if(m<5.5){ shade=.3; glow=1.; }
+  else { shade=.5; glow=.8; }
+  n.yz=n.yz*r;
+  o0=vec4(n.xy*.5+.5,ao,1.);
+  o1=vec4(shade,paint,glow,1.);
+}`;
+
+// --- trails, ships and fire ---
+
+// Trails. a: from to, b: half widths, brightness at each end, c: colour, softness
+const TRAIL_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out float s; out vec4 col; ${PLACE}
+void main(){ vec2 k=corner(); float e=k.x*.5+.5; vec2 d=normalize(a.zw-a.xy+1e-5); vec2 p=mix(a.xy,a.zw,e)+vec2(-d.y,d.x)*k.y*mix(b.x,b.y,e); s=k.y; col=vec4(c.rgb*mix(b.z,b.w,e),0.); gl_Position=place(p); }`;
+const TRAIL_FS = `in float s; in vec4 col; out vec4 o; void main(){ float f=1.-s*s; o=vec4(col.rgb*(f*f*.8+pow(f,9.)*.5),0.); }`;
+
+// Ships, and the pieces of them. a: x y heading roll, b: side, whose, hurt, piece
+// c: pivot, heat, fade
+const SHIP_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
+out vec2 h; flat out vec4 B,D; flat out vec3 lit; flat out vec2 ld; flat out vec2 sn; flat out vec4 rolls; flat out vec2 at; uniform sampler2D light; ${PLACE}
+vec3 L(vec2 p){ vec2 q=(p-view.xy)/view.zw; vec3 l=textureLod(light,vec2(q.x,1.-q.y),0.).rgb; return l/(1.+l*.3); }
+void main(){ vec2 k=corner(); h=k*vec2(${HULL_BOX[0]}.,${HULL_BOX[1]}); if(b.w>-.5) h=c.xy+k*9.;
+  float s=sin(a.z),co=cos(a.z); vec2 g=(h-c.xy)*(b.x<.5?vec2(${FIT[0].map((n) => n.toFixed(4))}):vec2(${FIT[1].map((n) => n.toFixed(4))})); vec2 p=a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y); sn=vec2(s,co); B=b;D=c; at=a.xy;
+  vec3 up=L(a.xy-vec2(0,11)),dn=L(a.xy+vec2(0,11)),le=L(a.xy-vec2(11,0)),ri=L(a.xy+vec2(11,0)); lit=(up+dn+le+ri)*.25;
+  vec3 w=vec3(.4,.4,.2); ld=vec2(dot(ri-le,w),dot(dn-up,w))/(dot(lit,w)+.05);
+  float f=clamp(a.w/.22+${(ROLLS - 1) / 2}.,0.,${ROLLS - 1}.); float f0=min(floor(f),${ROLLS - 2}.); rolls=vec4(f0,f0+1.,f-f0,0.);
+  gl_Position=place(p); }`;
+const SHIP_FS = `in vec2 h; flat in vec4 B,D; flat in vec3 lit; flat in vec2 ld,sn,at; flat in vec4 rolls; out vec4 o; uniform sampler2D face,made,tile; uniform float t; ${SUNP}
+vec2 cell(float roll){ vec2 f=clamp(h/vec2(${HULL_BOX[0]}.,${HULL_BOX[1]})*.5+.5,.004,.996); return vec2((B.x+f.x)*.5,(roll+f.y)/${ROLLS}.); }
+void main(){
+  if(abs(h.x)>${HULL_BOX[0]}.||abs(h.y)>${HULL_BOX[1]}) discard;
+  vec2 u0=cell(rolls.x),u1=cell(rolls.y);
+  vec4 f=mix(texture(face,u0,-.6),texture(face,u1,-.6),rolls.z), m=mix(texture(made,u0,-.6),texture(made,u1,-.6),rolls.z);
+  float cov=f.a, halo=m.a; float edge=0.;
+  if(B.w>-.5){ // one piece of a broken hull
+    float jag=(texture(tile,h*.11+B.w*.21).a-.4)*3.2; float cut=B.w<.5?h.x-4.+jag:B.w<1.5?max(abs(h.x)-4.5+jag,-h.y+jag*.3):B.w<2.5?max(abs(h.x)-4.5+jag,h.y+jag*.3):h.x*-1.-4.+jag;
+    if(B.w<.5) cut=-cut; if(B.w>2.5) cut=-(-h.x-4.+jag);
+    cov*=smoothstep(.25,-.05,cut); edge=smoothstep(-1.8,0.,cut); halo=0.; }
+  if(cov+halo<.02) discard;
+  vec2 n2=f.xy/max(f.a,.01)*2.-1.; vec3 n=vec3(sn.y*n2.x-sn.x*n2.y,sn.x*n2.x+sn.y*n2.y,sqrt(max(0.,1.-dot(n2,n2))));
+  float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
+  vec3 plate,trim,fire;
+  if(B.y<.5){ plate=vec3(.50,.62,.74); trim=vec3(.01,.17,.72); fire=vec3(.25,.75,1.); }
+  else if(B.y<1.5){ plate=vec3(.44,.060,.045); trim=vec3(.095,.080,.10); fire=vec3(1.,.22,.05); }
+  else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
+  vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
+  vec3 ls=normalize(vec3(normalize(SUN-at),.40)); float nl=max(dot(n,ls)*1.08-.08,0.); ao*=ao;
+  vec3 sunc=vec3(3.5,2.55,1.65), sky=B.y<.5?vec3(.10,.17,.29):vec3(.17,.13,.20);
+  vec3 half1=normalize(ls+vec3(0,0,1)); float sp=pow(max(dot(n,half1),0.),30.);
+  vec3 ll=normalize(vec3(clamp(ld,-2.,2.),.55)); float bl=max(dot(n,ll),0.);
+  vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.05+.06))*mix(.2,1.,ao)*(B.w>-.5?.38:1.)+(sunc*sp*.30+lit*pow(bl,12.)*.15)*metal*ao;
+  float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.42,.10,.06):vec3(.05))*rim*.5;
+  col+=(fire*(.35+1.5*pow(n.z,3.))+vec3(1.,.8,.5)*pow(n.z,14.)*.5)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
+  if(B.z>0.) { float sc=smoothstep(.70-.20*B.z,.78,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(1.9,.42,.05)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
+  col+=vec3(5.,1.5,.25)*(edge*edge*D.z*1.4+D.z*D.z*.08)*step(-.5,B.w);
+  float k=1.; if(B.w>-.5) k=D.w;
+  float shadow=halo*.62*(1.-cov);
+  o=vec4(col*cov*k,max(cov,shadow)*k); }`;
+
+// Fire, smoke, sparks, rings and beams.  a: x y half sizes, b: turn, kind, age, seed, c: colour, strength
+const FX_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out vec2 q; flat out vec4 B,K; flat out vec2 at,sz; ${PLACE}
+void main(){ q=corner(); float s=sin(b.x),co=cos(b.x); vec2 g=q*a.zw; at=a.xy; sz=a.zw; B=b;K=c; gl_Position=place(a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y)); }`;
+const FX_FS = `in vec2 q; flat in vec4 B,K; flat in vec2 at,sz; out vec4 o; uniform sampler2D tile,light; uniform vec4 view; uniform float dot1; ${SUNP}
+vec3 burn(float h){ return vec3(1.,.36,.07)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.72,.38)*pow(max(h,0.),4.)*2.2; }
+void main(){ float k=B.y, r=length(q), a=B.z;
+  if(k<.5){ float f=max(0.,1.-r); o=vec4(K.rgb*K.a*(f*f*f*.8+pow(f,12.)*2.5),0.); }                       // a glow
+  else if(k<1.5){ float x=q.x*.5+.5; float f=max(0.,1.-q.y*q.y); o=vec4(K.rgb*K.a*f*f*x*x*(1.-smoothstep(.85,1.,x)),0.); }  // a spark, head first
+  else if(k<2.5){ // fire: a ball that boils, tears open and goes out
+    if(r>1.) discard; vec2 s=vec2(fract(B.w*7.13),fract(B.w*3.71));
+    vec2 w=texture(tile,q*.16+s+a*.03).rg-.5; vec3 n=texture(tile,q*(.24-.07*a)+s+w*.32-q*a*.05).rgb; float n2=texture(tile,q*.55+s.yx+w*.5).a;
+    float body=1.-smoothstep(.25,1.,r+(n.b-.5)*.85+(n2-.4)*.22);
+    float hole=smoothstep(a*1.25-.38,a*1.25+.1,n.r*.75+n2*.3+(1.-r)*.10); 
+    float heat=body*hole*(1.-a*.70)*clamp(.06+1.4*n.b*(.45+n2*1.2),0.,1.); float cov=smoothstep(.02,.30,body*hole);
+    vec3 c=burn(heat); c=mix(c,K.rgb*(heat*heat*2.),.22*smoothstep(.3,0.,a)*step(.5,K.r));
+    vec2 u=(at-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; vec3 soot=vec3(.040,.030,.028)*(1.+l*2./(1.+l*.6));
+    o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }
+  else if(k<3.5){ // smoke, lit by the sun and by what burns near it
+    if(r>1.) discard; vec2 s=vec2(fract(B.w*5.31),fract(B.w*9.17)); vec2 w=texture(tile,q*.14+s-a*.04).rg-.5; vec2 e=normalize(SUN-at)*.10; float c0=cos(B.x),s0=sin(B.x); e=vec2(c0*e.x+s0*e.y,-s0*e.x+c0*e.y);
+    float n=texture(tile,q*.2+s+w*.3).b, m=texture(tile,(q+e)*.2+s+w*.3).b;
+    float den=smoothstep(.28,.66,n*(1.5-.45*a)-r*.30)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; l/=1.+l*.8;
+    o=vec4((vec3(.050,.046,.052)+vec3(.85,.56,.34)*clamp((n-m)*2.6+.10,0.,1.)+l*.16)*K.rgb*den,den*.72); }
+  else if(k<4.5){ // a ring of pressure, thin and broken
+    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/clamp(sz.x*.022*(1.+a),.7,1.9))+.10*pow(min(r/.93,1.),5.)*step(r,.93)*(1.-a);
+    vec2 wp=at+q*sz; float web=texture(tile,wp/150.).b*texture(tile,wp/47.+.3).r*3.2; tear*=mix(1.,web*web,min(1.,sz.x/110.));
+    o=vec4(K.rgb*w*g*tear*step(r,1.),0.); }
+  else if(k<5.5){ float e=max(0.,1.-abs(q.y)); float en=smoothstep(1.,.86,abs(q.x)); o=vec4((K.rgb*pow(e,3.)+vec3(1.)*pow(e,14.)*1.4)*K.a*en,0.); } // a beam
+  else { // a glare: a hard core with long thin arms
+    float f=max(0.,1.-r); vec2 g=abs(q); float arms=exp(-g.y*46.)*pow(max(0.,1.-g.x),2.5)+exp(-g.x*60.)*pow(max(0.,1.-g.y*1.9),3.)*.6;
+    o=vec4(K.rgb*K.a*(pow(f,5.)*.9+arms*1.5)+vec3(1.)*K.a*pow(f,22.)*3.,0.); }
+}`;
+
+// --- what is remembered from tick to tick: plain data, no screen ---
+
+const STERN = 4, MOST = 17; // a trail keeps a place every STERN ticks, MOST of them
+const LIFE = { shot: 26, died: 170, built: 40 }; // ticks an effect lasts
+const wrap = (a) => a - TAU * Math.round(a / TAU);
+
+// ships[id]: heading h, roll, place and speed, past places, how hard its
+// engine burns, and form: which hull it has. fx: what is still burning.
+const fresh = (s) => ({ h: s.heading, roll: 0, x: s.x, y: s.y, vx: 0, vy: 0, past: [], burn: 1, form: s.side === 'neutral' ? (s.x < 640 ? 0 : 1) : WHO[s.side] });
+export const remember = (state) => ({ ships: Object.fromEntries(state.ships.map((s) => [s.id, fresh(s)])), fx: [] });
+
+export function follow(memory, state, events, t) {
+  const { fx, ships } = memory;
+  for (const e of events) {
+    if (e.type === 'shot') fx.push({ k: 'shot', t, side: WHO[e.side], ship: e.ship, target: e.target, x: e.x, y: e.y, tx: e.tx, ty: e.ty, n: e.ship * 31 + t });
+    else if (e.type === 'died') {
+      const s = ships[e.ship];
+      fx.push({ k: 'died', t, x: e.x, y: e.y, side: WHO[e.side], n: e.ship, h: s?.h ?? 0, roll: s?.roll ?? 0, vx: s?.vx ?? 0, vy: s?.vy ?? 0, past: s?.past ?? [], form: s?.form ?? WHO[e.side] });
+    } else if (e.type === 'built') fx.push({ k: 'built', t, side: WHO[e.side], ship: e.ship, n: e.ship });
+    else if (e.type === 'launch') for (const id of e.ships) if (ships[id]) ships[id].burn = 2.2; // a push to get away
+  }
+
+  // Ships turn and lean, though the rules turn them at once.
+  const now = {};
+  for (const s of state.ships) {
+    const o = ships[s.id] ?? fresh(s);
+    const d = wrap(s.heading - o.h) * 0.12;
+    o.h = wrap(o.h + d);
+    o.burn += (clamp(1.25 - Math.abs(d) * 28) - o.burn) * 0.15; // engines ease off in a hard turn
+    const lean = s.side === 'neutral' ? 0 : clamp(d * 30, -0.62, 0.62) + 0.13 * Math.sin(t * 0.021 + s.id * 2.4);
+    o.roll += (lean - o.roll) * 0.07;
+    o.vx = s.x - o.x; o.vy = s.y - o.y; o.x = s.x; o.y = s.y;
+    if (t % STERN === 0 && s.side !== 'neutral') { o.past.unshift(s.x, s.y, o.h, o.burn); o.past.length = Math.min(o.past.length, MOST * 4); }
+    now[s.id] = o;
+  }
+  memory.ships = now;
+
+  // Ships that have a planet to themselves shoot at the ground.
+  const here = state.planets.map(() => 0), foes = state.planets.map(() => 0);
+  const foe = (s) => s.planet !== null && s.side !== state.planets[s.planet].owner;
+  for (const s of state.ships) if (s.planet !== null) { here[s.planet]++; if (foe(s)) foes[s.planet]++; }
+  if (!state.over) for (const s of state.ships) {
+    if (!foe(s) || foes[s.planet] !== here[s.planet] || (t + Math.floor(hash(s.id) * 38)) % 38) continue;
+    const p = state.planets[s.planet], a = hash(s.id, t) * TAU, r = p.radius * 0.75 * Math.sqrt(hash(t, s.id));
+    fx.push({ k: 'shot', ground: 1, t, side: WHO[s.side], ship: s.id, target: -1, x: s.x, y: s.y, tx: p.x + Math.cos(a) * r, ty: p.y + Math.sin(a) * r, n: s.id * 17 + t });
+  }
+  memory.fx = fx.filter((f) => t - f.t < LIFE[f.k]);
+}
+
+// --- drawing ---
+
+const GLOW = 0, SPARK = 1, BALL = 2, SMOKE = 3, RING = 4, BEAM = 5, GLARE = 6;
+
+// One ship: its hull, its trail, its engines and their light, and the fire
+// it leaks when badly hurt.
+function ship(s, o, t, { ships, trails, smoke, fire, fx, lights }) {
+  const side = WHO[s.side], hurt = clamp(1 - s.hp / 10);
+  ships.add(s.x, s.y, o.h, o.roll, o.form, side, hurt > 0.35 ? hurt : 0, -1, 0, 0, 0, 1);
+  if (side === 2) return;
+  const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = (s.planet === null ? 1.2 : 0.6) * (0.3 + 0.7 * o.burn);
+  trail(trails, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.45));
+  lights.add(s.x - co * 13, s.y - si * 13, 20, 0, c[0] * 0.2, c[1] * 0.2, c[2] * 0.2, 0);
+  for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
+    const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
+    const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
+    fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0], c[1] * 0.92 + 0.04, c[2] * 0.96 + 0.02, side ? 1.15 : 1.5);
+    fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.3 * away);
+  }
+  if (hurt > 0.45) for (let i = 0; i < 3; i++) {
+    const a = ((t + i * 9 + s.id * 5) % 27) / 27;
+    const px = s.x - o.vx * a * 27 - co * 3, py = s.y - o.vy * a * 27 - si * 3;
+    smoke.add(px, py, 3 + a * 6, 3 + a * 6, s.id, SMOKE, a, hash(s.id, i), 1, 1, 1, (1 - a) * hurt * 0.9);
+    if (a < 0.4) fire.add(px, py, 3.2, 3.2, s.id + i, BALL, a * 2, hash(s.id, i + 7), ...c, hurt);
+  }
+}
+
+function trail(trails, side, x, y, h, past, k) {
+  const c = FIRE[side], lines = side === 0 ? [-4.85, 4.85] : [0];
+  for (const off of lines) {
+    let ax = x - Math.cos(h) * 11 - Math.sin(h) * off, ay = y - Math.sin(h) * 11 + Math.cos(h) * off;
+    const n = past.length / 4, wide = side === 0 ? 1.35 : 2.7;
+    for (let i = 0; i < n; i++) {
+      const ph = past[i * 4 + 2], b = past[i * 4 + 3], bx = past[i * 4] - Math.cos(ph) * 11 - Math.sin(ph) * off, by = past[i * 4 + 1] - Math.sin(ph) * 11 + Math.cos(ph) * off;
+      const f0 = 1 - i / MOST, f1 = 1 - (i + 1) / MOST;
+      trails.add(ax, ay, bx, by, wide * (0.55 + 0.45 * f0), wide * (0.55 + 0.45 * f1), k * f0 * f0 * b * b, k * f1 * f1 * b * b, c[0], c[1], c[2], 0);
+      ax = bx; ay = by;
+    }
+  }
+}
+
+function shot(f, a, c, at, { fx, fire, lights, reduced }) {
+  const from = at.get(f.ship), to = at.get(f.target);
+  const x = from?.x ?? f.x, y = from?.y ?? f.y;
+  let tx = to?.x ?? f.tx, ty = to?.y ?? f.ty;
+  if (!f.ground) { tx += (hash(f.n, 1) - 0.5) * 5; ty += (hash(f.n, 2) - 0.5) * 5; }
+  const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, h = Math.atan2(dy, dx), ux = dx / d, uy = dy / d;
+  let land;
+  if (f.side === 0) { // a lance of light, there at once
+    land = 1;
+    if (a < 9) {
+      const k = (1 - a / 9) ** 1.5, s = Math.min(9, d * 0.3);
+      fx.add(x + ux * (s + d) / 2, y + uy * (s + d) / 2, Math.max(1, (d - s) / 2), 1.1 + 1.7 * k, h, BEAM, 0, 0, 0.12, 0.5, 1, 3.6 * k);
+      fx.add(x + ux * s, y + uy * s, 6, 6, 0, GLOW, 0, 0, 0.2, 0.6, 1, 1.1 * k);
+      lights.add((x + tx) / 2, (y + ty) / 2, 34, 0, 0.12 * k, 0.45 * k, 0.9 * k, 0);
+    }
+  } else { // two heavy slugs
+    land = 9;
+    for (const lag of [0, 3]) {
+      const g = (a - lag) / 8;
+      if (g < 0 || g > 1) continue;
+      const m = 6 + (d - 6) * g;
+      fx.add(x + ux * m, y + uy * m, 7.5, 1.7, h, SPARK, 0, 0, 1, 0.34, 0.12, 7);
+      fx.add(x + ux * (m + 4), y + uy * (m + 4), 5.5, 5.5, 0, GLOW, 0, 0, 1, 0.2, 0.08, 1.3);
+      lights.add(x + ux * m, y + uy * m, 26, 0, 1.5, 0.35, 0.1, 0);
+    }
+    if (a < 6) fx.add(x + ux * 11, y + uy * 11, 8, 8, 0, GLOW, 0, 0, 1, 0.45, 0.15, 2 * (1 - a / 6));
+  }
+  const b = a - land;
+  if (b < 0) return;
+  if (b < 8) {
+    if (!reduced) fx.add(tx, ty, 9, 9, hash(f.n) * 3, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.4, c[2] * 0.5 + 0.2, 0.55 * (1 - b / 8));
+    lights.add(tx, ty, 30, 0, 0.8 * (1 - b / 8), 0.45 * (1 - b / 8), 0.2 * (1 - b / 8), 0);
+  }
+  if (b < 15) for (let i = 0; i < 4; i++) {
+    const g = h + Math.PI + (hash(f.n, i + 5) - 0.5) * 2.4, v = 6 + 15 * hash(f.n, i + 9), m = v * ease(b / 15);
+    fx.add(tx + Math.cos(g) * m, ty + Math.sin(g) * m, 2.6 * (1 - b / 17), 0.55, g, SPARK, 0, 0, 1, 0.65, 0.3, 4 * (1 - b / 15));
+  }
+  if (f.ground && b < 17) fire.add(tx, ty, 2 + b * 0.35, 2 + b * 0.35, f.n % 6, BALL, b / 17, hash(f.n), ...c, 1.3);
+}
+
+function died(f, a, c, t, { fx, fire, smoke, ships, trails, lights, waves, reduced }) {
+  const z = 1 + 0.5 * hash(f.n, 1), { x, y } = f, slow = (n) => 40 * (1 - Math.exp(-n / 40));
+  const cx = x + f.vx * slow(a) * 0.6, cy = y + f.vy * slow(a) * 0.6;
+  if (a < 60) trail(trails, f.side, x, y, f.h, f.past, 0.6 * (1 - a / 60));
+  // The flash, and its light on everything near.
+  if (a < 10 && !reduced) {
+    const k = (1 - a / 10) ** 2;
+    fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.05 * k);
+  }
+  const l = reduced ? 0.5 * clamp(a / 12) * Math.exp(-a / 25) : a < 4 ? 1.2 : Math.exp(-(a - 4) / 15) * (0.85 + 0.3 * hash(f.n, t));
+  if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); if (a < 12 && !reduced) lights.add(cx, cy, 60 * z, 0, c[0] * 1.5 * (1 - a / 12), c[1] * 1.5 * (1 - a / 12), c[2] * 1.5 * (1 - a / 12), 0); }
+  // Fire in four bursts, the first the largest.
+  for (let i = 0; i < 5; i++) {
+    const b = a - [0, 3, 6, 11, 17][i], life = [52, 42, 38, 34, 30][i];
+    if (b < 0 || b >= life) continue;
+    const g = hash(f.n, 20 + i) * TAU, off = i ? 5 + 7 * hash(f.n, 30 + i) : 0, r = (i ? 8 + 5 * hash(f.n, 40 + i) : 19) * z * (0.35 + 0.65 * ease(b / life * 1.5));
+    fire.add(cx + Math.cos(g) * off * (1 + b / 60), cy + Math.sin(g) * off * (1 + b / 60), r, r, g, BALL, b / life, hash(f.n, 50 + i), ...c, 1);
+  }
+  for (let i = 0; i < 3; i++) {
+    const b = a - 12 - i * 7, life = 135 - i * 15;
+    if (b < 0 || b >= life) continue;
+    const g = hash(f.n, 60 + i) * TAU, m = 4 + b * 0.09, r = (9 + 12 * ease(b / life)) * z;
+    smoke.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, r, r, g + b * 0.004, SMOKE, b / life, hash(f.n, 70 + i), 1, 1, 1, Math.min(1, b / 10) * (1 - b / life) ** 1.3 * 0.95);
+  }
+  if (a < 20) fx.add(x, y, 10 + 46 * z * ease(a / 20), 4 + 17 * z * ease(a / 20), 0.12, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 0.95 * (1 - a / 20) ** 1.4);
+  for (let i = 0; i < 22; i++) {
+    const life = 18 + 44 * hash(f.n, 100 + i);
+    if (a >= life) continue;
+    const g = hash(f.n, 120 + i) * TAU, v = (16 + 62 * hash(f.n, 140 + i) ** 2) * z, m = v * ease(a / life), k = 1 - a / life;
+    fx.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, 1 + 6 * k * k, 0.7, g, SPARK, 0, 0, 1, 0.3 + 0.35 * k, 0.05 + 0.25 * k * k, 7 * k * clamp(a / 7));
+  }
+  // The hull breaks in four. The pieces drift, turn and cool.
+  for (let i = 0; i < 4; i++) {
+    const life = 110 + 55 * hash(f.n, 160 + i);
+    if (a >= life) continue;
+    const px = [7, 0, 0, -7][i], py = [0, 3.4, -3.4, 0][i], co = Math.cos(f.h), si = Math.sin(f.h), v = 7 + 10 * hash(f.n, 170 + i), m = 1 + v * (1 - Math.exp(-a / 34));
+    const g = f.h + Math.atan2(py, px) + (hash(f.n, 180 + i) - 0.5) * 0.9;
+    ships.add(cx + co * px - si * py + Math.cos(g) * m, cy + si * px + co * py + Math.sin(g) * m, f.h + (hash(f.n, 190 + i) - 0.5) * 0.085 * slow(a) * 1.5, f.roll + Math.sin(a * 0.05 * hash(f.n, 200 + i)) * 0.6, f.form, f.side, 0, i, px, py, Math.exp(-a / 36) * 1.1, clamp((life - a) / 30));
+  }
+  if (a < 20) waves.push([x, y, 6 + a * 2.6, 3 * (1 - a / 20)]);
+}
+
+export function create(kit) {
+  const { program, target, into, full, quads, blend } = kit;
+  const P = { hull: program(FULL_VS, HULL_FS), trail: program(TRAIL_VS, TRAIL_FS), ship: program(SHIP_VS, SHIP_FS), fx: program(FX_VS, FX_FS) };
+  const lists = { trails: quads(3, 9000), ships: quads(3, 1200), smoke: quads(3, 700), fire: quads(3, 700), fx: quads(3, 5000) };
+  // The hulls' two pictures, made once.
+  const hulls = target(HULL_CELL[0] * 2, HULL_CELL[1] * ROLLS, { hdr: false, count: 2, mips: true });
+  let photographed = false;
+
+  return {
+    // Fills this file's lists, and adds its light and its shock waves.
+    stage(frame, memory) {
+      const { state, t, lights, waves, reduced } = frame, out = { ...lists, lights, waves, reduced };
+      if (!photographed) { blend('off'); into(hulls); P.hull.use({}); full(); hulls.mip(); photographed = true; }
+      for (const k in lists) lists[k].clear();
+      const at = new Map(state.ships.map((s) => [s.id, s]));
+      for (const s of state.ships) if (memory.ships[s.id]) ship(s, memory.ships[s.id], t, out);
+      for (const f of memory.fx) {
+        const a = t - f.t, c = FIRE[f.side];
+        if (f.k === 'shot') shot(f, a, c, at, out);
+        else if (f.k === 'died') died(f, a, c, t, out);
+        else if (at.has(f.ship)) { // built
+          const s = at.get(f.ship);
+          lists.fx.add(s.x, s.y, 10 + a * 0.5, 10 + a * 0.5, 0, RING, a / 40, f.n % 9, ...c, 0.7 * (1 - a / 40));
+        }
+      }
+      for (const k in lists) lists[k].send();
+    },
+
+    // Over the planets, and under their fall.
+    draw({ view, light, tile, t, dot1 }) {
+      blend('over');
+      P.trail.use({ view }); lists.trails.draw();
+      P.fx.use({ view, tile, light, dot1 }); lists.smoke.draw();
+      P.ship.use({ view, light, face: hulls.all[0], made: hulls.all[1], tile, t }); lists.ships.draw();
+      P.fx.use({ view, tile, light, dot1 }); lists.fire.draw(); lists.fx.draw();
+    },
+  };
+}

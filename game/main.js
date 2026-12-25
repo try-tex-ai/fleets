@@ -1,18 +1,21 @@
-// The page: a match of you (blue) against the rival (red), drawn on the
-// canvas, on a fixed 1/60 s step.
+// The page: a match of you (blue) against the rival (red), on a fixed 1/60 s
+// step, drawn by draw/picture.js.
+//
+//   ?look=simple   round 3's drawing     ?dots=full   no limit on the battle's dots
 //
 // Step mode, for the checks: ?scene=NAME&seed=N&step=1 opens that scene
 // (game/scenes.js) standing still at tick 0, runs no clock of its own, and
-// sets window.fleets = {ready, tick, advance(n)}: advance runs exactly n
-// steps, draws once and returns the new tick.
+// sets window.fleets = {ready, tick, advance(n), look(x, y, width)}: advance
+// runs exactly n steps, draws once and returns the new tick; look fills the
+// canvas with that part of the map from the next draw on.
 
 import { createMatch, step, TICK } from './rules/index.js';
 import { rival, matchRules } from './rival.js';
 import { SCENES, startScene } from './scenes.js';
-import { createView } from './draw/view.js';
-import { createEffects } from './draw/effects.js';
+import { createPicture } from './draw/picture.js';
 import { buttonAt } from './draw/screens.js';
 import { attachDrag } from './input/drag.js';
+import { createEnding } from './input/ending.js';
 
 const PLAYER = 'blue';
 const RIVAL = 'red';
@@ -28,24 +31,35 @@ const sceneScreen = sceneName ? (SCENES[sceneName].screen ?? 'play') : null;
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 
 const canvas = document.getElementById('game');
-const view = createView(canvas);
-const fx = createEffects();
+const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const picture = createPicture(canvas, {
+  simple: params.get('look') === 'simple',
+  full: params.get('dots') === 'full',
+  still: stepMode,
+  reduced: () => lessMotion.matches,
+});
+const ending = createEnding();
 
-// screen: 'title' (the map behind the start), 'play', or 'end'. level: the
-// difficulty of the match, 'easy' | 'normal' | 'hard'. pressed: the id of the
-// button held down, or null.
-const ui = { screen: 'title', level: 'normal', pressed: null, drag: null };
+// screen: 'waiting' (the picture is being made), 'title' (the map behind the
+// start), 'play', or 'end'. level: the difficulty of the match, 'easy' |
+// 'normal' | 'hard'. pressed: the id of the button held down, or null. over:
+// ticks since the match ended, while the end screen waits.
+const ui = { screen: 'waiting', level: 'normal', pressed: null, drag: null, over: 0 };
 let state;
 let pending = [];
 
 function newMatch(seed) {
   state = sceneName ? startScene(sceneName, seed) : createMatch({ seed, ...matchRules({ [RIVAL]: ui.level }) });
   pending = [];
-  fx.clear();
+  ending.clear();
+  ui.over = 0;
+  picture.begin(state);
 }
 
-// One fixed step of 1/60 s: orders in, events out to the effects.
+// One fixed step of 1/60 s: orders in, events out to the picture, which goes
+// on moving when the match is over.
 function tick() {
+  let events = [];
   if (!state.over) {
     let orders;
     if (sceneName) orders = SCENES[sceneName].orders(state);
@@ -53,29 +67,33 @@ function tick() {
       orders = pending.concat(rival(state, RIVAL, ui.level));
       pending = [];
     }
-    fx.add(step(state, orders), state);
+    events = step(state, orders);
   }
-  fx.tick();
-  if (state.over && ui.screen === 'play') {
-    ui.screen = 'end';
-    ui.drag = null;
-    drag.drag = null;
-  }
+  picture.follow(state, events);
+  if (!state.over || ui.screen !== 'play') return;
+  drag.drag = null;
+  if (ending.tick(state.over)) ui.screen = 'end';
+  ui.over = ending.waited;
 }
 
 const drag = attachDrag(canvas, {
-  toWorld: view.toWorld,
+  toWorld: picture.toWorld,
   state: () => state,
   side: PLAYER,
-  enabled: () => ui.screen === 'play' && !sceneName && !stepMode,
+  enabled: () => ui.screen === 'play' && !state.over && !sceneName && !stepMode,
   onSend: (order) => pending.push(order),
-  onPress(x, y, planet) {
+  onPress(x, y, planet, e) {
     if (stepMode) return;
+    picture.touched();
+    picture.fingers.add(e.pointerId);
     if (ui.screen !== 'play') {
-      ui.pressed = buttonAt(ui.screen, x, y);
+      const at = picture.toScreen(e.clientX, e.clientY);
+      ui.pressed = buttonAt(ui.screen, at.x, at.y);
       return;
     }
-    if (!planet || planet.owner !== PLAYER) fx.click(x, y);
+    // The tap that ends the wait presses no button: none was there yet.
+    if (ending.tap(state.over)) ui.screen = 'end';
+    else if (!planet || planet.owner !== PLAYER) picture.click(x, y);
   },
 });
 
@@ -98,7 +116,7 @@ function freshSeed() {
 
 canvas.addEventListener('pointerup', (e) => {
   if (stepMode || ui.screen === 'play') return;
-  const { x, y } = view.toWorld(e.clientX, e.clientY);
+  const { x, y } = picture.toScreen(e.clientX, e.clientY);
   const hit = buttonAt(ui.screen, x, y);
   if (hit !== null && hit === ui.pressed) choose(hit);
   ui.pressed = null;
@@ -106,54 +124,69 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', () => {
   ui.pressed = null;
 });
+// A finger may be lifted outside the canvas.
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (e) => picture.fingers.delete(e.pointerId));
 // Touch and long press must not open the browser's menu over the game.
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
-  if (stepMode || ui.screen === 'play') return;
+  if (stepMode || ui.screen === 'waiting') return;
   if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (ui.screen === 'play') {
+    if (ending.tap(state.over)) ui.screen = 'end';
+    return;
+  }
   e.preventDefault();
   choose(ui.screen === 'title' ? 'normal' : 'again');
 });
 
-function draw() {
+// ms: since the last frame, or 0.
+function draw(ms) {
   ui.drag = drag.drag;
-  view.draw(state, fx, ui);
+  picture.draw(state, ui, ms);
+}
+
+function open(seed) {
+  picture.start();
+  newMatch(seed);
+  ui.screen = sceneName ? sceneScreen : stepMode ? 'play' : 'title';
 }
 
 if (stepMode) {
-  newMatch(Number.isSafeInteger(seedParam) ? seedParam : 1);
-  ui.screen = sceneName ? sceneScreen : 'play';
-  view.resize();
-  draw();
+  open(Number.isSafeInteger(seedParam) ? seedParam : 1);
+  draw(0);
   window.fleets = {
     ready: true,
     tick: state.tick,
     advance(n) {
       for (let i = 0; i < n; i++) tick();
       this.tick = state.tick;
-      draw();
+      draw(0);
       return state.tick;
     },
+    look: picture.look,
   };
 } else {
-  newMatch(Number.isSafeInteger(seedParam) ? seedParam : freshSeed());
-  if (sceneName) ui.screen = sceneScreen;
-  view.resize();
-  window.addEventListener('resize', view.resize);
   let last = null;
   let acc = 0;
   const frame = (now) => {
-    if (last !== null) acc += Math.min(0.1, (now - last) / 1000);
+    const ms = last === null ? 0 : now - last;
+    acc += Math.min(0.1, ms / 1000);
     last = now;
-    if (ui.screen === 'title') acc = 0;
     // A press held still on your planet raises a shield after HOLD_MS of real time.
     drag.update();
     while (acc >= TICK) {
-      tick();
+      // Behind the start screen the rules stand still, and the sky does not.
+      if (ui.screen === 'title') picture.follow(state, []);
+      else tick();
       acc -= TICK;
     }
-    draw();
+    draw(ms);
     requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  // Making the picture holds the page up for a moment, so say so first.
+  picture.waiting();
+  requestAnimationFrame(() => setTimeout(() => {
+    open(Number.isSafeInteger(seedParam) ? seedParam : freshSeed());
+    requestAnimationFrame(frame);
+  }));
 }

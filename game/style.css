@@ -18,13 +18,22 @@ body {
 }
 
 /* 1280x720, scaled to fit the window without scrolling. */
-#game {
-  display: block;
+#screen {
+  position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
   height: min(100vh, calc(100vw * 9 / 16));
   /* Where the browser knows the visible height (phones, with the address bar). */
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
+}
+
+/* The battle, and over it the canvas of marks that game/draw/picture.js adds. */
+#screen canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;

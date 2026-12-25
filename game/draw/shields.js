@@ -82,8 +82,9 @@ export function shieldIcon(ctx, side, x, y, size, fill) {
   ctx.restore();
 }
 
-// Every shield that is up, drawn round its planet.
-export function drawShields(ctx, state) {
+// Every shield that is up, drawn round its planet. blinks: whether the mark
+// blinks before it ends.
+export function drawShields(ctx, state, blinks = true) {
   const total = Math.round(RULES.shieldSeconds / TICK);
   for (const p of state.planets) {
     const sh = p.shield;
@@ -93,7 +94,7 @@ export function drawShields(ctx, state) {
     const pop = Math.min(1, age / POP);
     const apothem = p.radius + SHIELD_GAP + (1 - pop) * 14;
     // In its last three seconds the mark blinks, so its end is no surprise.
-    const blink = left < 180 && Math.floor(left / 10) % 2 === 0 ? 0.55 : 1;
+    const blink = blinks && left < 180 && Math.floor(left / 10) % 2 === 0 ? 0.55 : 1;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.globalAlpha = pop * blink;
