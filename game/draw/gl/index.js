@@ -39,7 +39,12 @@
 //   dot1      how many of the map's pixels one dot of the battle is wide
 //   w, h      the battle's dots
 //   screen    'title', 'play' or 'end'; over: ticks since the match ended, or 0
-//   finger    whether one is down
+//   finger    whether one is down. The camera is not asked while one is
+//   touches   how many times the screen was touched or clicked since the page
+//             opened. It only grows. A zoom that was going when it grew is over
+//             and does not start again when the finger lifts: keep, with a
+//             zoom, the touches it began at. A tap that comes and goes between
+//             two frames shows only here
 //   close     whether a scene looks closely (fleets.look)
 //   reduced   whether less motion was asked for: no shake, flash or zoom
 //   tile      a texture of noise that repeats (r, g, b, a: four kinds)
