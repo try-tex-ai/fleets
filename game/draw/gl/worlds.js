@@ -317,9 +317,10 @@ const SWEEP = 260; // ticks the fall of a planet goes on for
 
 // taken[planet]: {t, from}. siege[planet]: 0 to 1, how it burns. falls: the
 // planets that fell lately. born: the tick the match began. from: where the
-// camera was then. ended: the last blow, or null: {t, x, y, planet}, with t when
-// the camera set out, x and y where it fell, planet its number (or null).
-// touches: how often the screen had been touched when the last blow fell.
+// camera was then. ended: the last blow, or null: {blow, t, x, y, planet}. blow is
+// its tick, t when the camera set out: later, if a finger was down. x and y are
+// where it fell, planet its number, or null if none fell. touches: how often
+// the screen had been touched by then. told: whether that is settled.
 export const remember = (state, t = 0) => ({
   taken: {}, siege: {}, falls: [], born: t, from: t > 0 && shown && t - shown.t < 15 ? shown : null, ended: null, touches: 0, told: false,
 });
@@ -443,7 +444,7 @@ const GLARE = 0, SPARK = 1, BALL = 2, RING = 3, DUST = 4;
 const PEAK = 10; // ticks from the last blow to the burst
 
 export function create(kit) {
-  const { program, target, into, full, quads, blend } = kit;
+  const { gl, program, target, into, full, quads, blend } = kit;
   const P = {
     sky: program(FULL_VS, SKY_FS), back: program(FULL_VS, BACK_FS), height: program(FULL_VS, HEIGHT_FS), ground: program(FULL_VS, GROUND_FS),
     planet: program(PLANET_VS, PLANET_FS), spark: program(FALL_VS, SPARK_FS), ball: program(FALL_VS, BALL_FS), ring: program(FALL_VS, RING_FS),
@@ -525,6 +526,7 @@ export function create(kit) {
       sight = shown?.view === view ? shown : PLAIN;
       planets.clear(); fire.clear(); sparks.clear(); rings.clear();
       for (const p of state.planets) {
+        if (sight.veil === 1 && p.x === PRIZE.x && p.y === PRIZE.y) continue; // lost in the dark
         const who = WHO[p.owner], took = memory.taken[p.id], burns = memory.siege[p.id] ?? 0, since = took ? t - took.t : 999;
         const dread = burns * clamp(1 - p.strength / (p.maxStrength * 0.45));
         planets.add(p.x, p.y, p.radius, KIND[p.id] ?? 5, who, took ? took.from : who, since, KIND[p.id] < 2 ? 0.13 : 0, burns, p.shield ? 1 : 0, p.id * 0.77 + 0.3, dread);
@@ -563,13 +565,16 @@ export function create(kit) {
     },
 
     // Last of all, over the ships: a planet's fall.
-    over({ view, tile, light, t, reduced }) {
+    over({ view, tile, light, t, w, h, reduced }) {
       blend('over');
       if (sight.veil > 0 || !veiled) { // the same sky again, over the prize and its ships
+        const x = (PRIZE.x - view[0]) / view[2], y = 1 - (PRIZE.y - view[1]) / view[3], r = VEIL / view[3];
         veiled = true;
-        P.back.use({ sky: sky.tex, light, tile, far: sight.far, from: WHOLE, t, bolts: reduced ? 0 : 1,
-          veil: [(PRIZE.x - view[0]) / view[2], 1 - (PRIZE.y - view[1]) / view[3], VEIL / view[3], sight.veil] });
+        gl.enable(gl.SCISSOR_TEST); // only where it is: the whole screen would cost as much as the sky
+        gl.scissor(Math.floor(x * w - r * h), Math.floor((y - r) * h), Math.ceil(2 * r * h) + 1, Math.ceil(2 * r * h) + 1);
+        P.back.use({ sky: sky.tex, light, tile, far: sight.far, from: WHOLE, t, bolts: reduced ? 0 : 1, veil: [x, y, r, sight.veil] });
         full();
+        gl.disable(gl.SCISSOR_TEST);
       }
       for (const [how, list] of [[P.ball, fire], [P.ring, rings], [P.spark, sparks]]) { how.use({ view, tile }); list.draw(); }
     },
