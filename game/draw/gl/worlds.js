@@ -118,10 +118,13 @@ void main(){ vec2 p=far.xy+vec2(uv.x,1.-uv.y)*far.zw, at0=(p-from.xy)/from.zw;
 
 // The ground of the six kinds of world, laid flat, one above the other: across
 // is once round, up is pole to pole. It is drawn once.
+// It takes two passes, so that a slope is read and not worked out again:
+// first the height and what shaped it (HEIGHT_FS), then
 // o: what it is made of (its root), and how its own lights shine
+// (No integer %: it stops the software renderer that the checks use.)
 // o2: how it slopes to the east and to the pole, its clouds, how smooth it is
 const WIDE = 768, KINDS = 6;
-const GROUND_FS = `in vec2 uv; layout(location=0) out vec4 o; layout(location=1) out vec4 o2;
+const SHAPE = `in vec2 uv;
 const mat3 M=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
 vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 float gn(vec3 p){ vec3 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.); vec2 e=vec2(0.,1.);
@@ -143,13 +146,20 @@ float height(vec3 m){
   if(kind==4){ A1=fb(m*1.5+W*.5,5); A2=ridge(m*2.2+W*.5+8.,5); float dune=sin((m.y*1.2+m.x*.5+fb(m*3.,3)*.35)*62.); A3=smoothstep(.02,-.10,A1); return smoothstep(-.05,.12,A1)*.075+smoothstep(.12,.17,A1)*.05-smoothstep(.42,.8,A2)*.085+dune*.0034*A3; }
   A1=fb(m*1.6+W*.4,5); A2=craters(m,2.1,.75)+craters(m,4.7,.7)+craters(m,10.,.6)*.9+craters(m,21.,.5)*.8; return A1*.10+A2*.95+fb(m*11.,3)*.012;
 }
+void place(out vec3 m,out float lon,out float cl){ float row=uv.y*float(${KINDS}); kind=int(row); lon=(uv.x-.5)*6.2831853; float lat=(fract(row)-.5)*3.1415927; cl=cos(lat);
+  m=vec3(cl*sin(lon),sin(lat),cl*cos(lon)); W=vec3(fb(m*1.4+5.,4),fb(m*1.4+17.,4),fb(m*1.4+31.,4))*1.6; }
+`;
+const HEIGHT_FS = `${SHAPE} out vec4 o;
+void main(){ vec3 m; float lon,cl; place(m,lon,cl); float h=height(m); o=vec4(h*2.+.5,vec3(A1,A2,A3)*.4+.5); }`;
+const GROUND_FS = `${SHAPE} layout(location=0) out vec4 o; layout(location=1) out vec4 o2; uniform sampler2D heights;
 // Towns: points of light that crowd together where people would live.
 float towns(vec3 m,float pop){ float s=0.; for(int k=0;k<2;k++){ float z=k==0?30.:52.; vec3 p=m*z,i=floor(p); for(int c=0;c<8;c++){ vec3 g=i+vec3(c&1,(c>>1)&1,c>>2)+step(.5,fract(p))-1.; vec3 r=h33(g+float(k)*9.); if(r.x>pop*1.1) continue; vec3 d=p-(g+.25+.5*r); s+=exp(-dot(d,d)*9.)*(.3+r.y*r.y*1.3); } } return s; }
 void main(){
-  float row=uv.y*float(${KINDS}); kind=int(row); float lon=(uv.x-.5)*6.2831853, lat=(fract(row)-.5)*3.1415927, cl=cos(lat);
-  vec3 m=vec3(cl*sin(lon),sin(lat),cl*cos(lon)), east=vec3(cos(lon),0.,-sin(lon)), north=vec3(-sin(lat)*sin(lon),cl,-sin(lat)*cos(lon));
-  W=vec3(fb(m*1.4+5.,4),fb(m*1.4+17.,4),fb(m*1.4+31.,4))*1.6;
-  float e=.007, hx=height(normalize(m+east*e)), hy=height(normalize(m+north*e)), h=height(m); vec2 slope=vec2(hx-h,hy-h)/e;
+  vec3 m; float lon,cl; place(m,lon,cl);
+  ivec2 px=ivec2(gl_FragCoord.xy), size=textureSize(heights,0); int low=kind*size.y/${KINDS}, high=low+size.y/${KINDS}-1;
+  #define UP(ex,ey) (texelFetch(heights,ivec2(px.x+(ex)<0?size.x-1:px.x+(ex)<size.x?px.x+(ex):0,clamp(px.y+(ey),low,high)),0).x*.5)
+  vec4 was=texelFetch(heights,px,0); float h=was.x*.5-.25; A1=(was.y-.5)*2.5; A2=(was.z-.5)*2.5; A3=(was.w-.5)*2.5;
+  vec2 slope=vec2((UP(1,0)-UP(-1,0))/max(cl,.06),UP(0,1)-UP(0,-1))*float(size.x)/12.566371;
   float n1=fb(m*7.+W,5), pole=smoothstep(.80,.90,abs(m.y)+n1*.16), glow=0., cloud=0., smooth_=0.; vec3 a;
   if(kind==0){
     float land=smoothstep(-.004,.006,A1), wet=smoothstep(-.18,.20,fb(m*2.1+40.,4)+.10-abs(m.y)*.12);
@@ -396,7 +406,7 @@ const PEAK = 10; // ticks from the last blow to the burst
 export function create(kit) {
   const { program, target, into, full, quads, blend } = kit;
   const P = {
-    sky: program(FULL_VS, SKY_FS), back: program(FULL_VS, BACK_FS), ground: program(FULL_VS, GROUND_FS),
+    sky: program(FULL_VS, SKY_FS), back: program(FULL_VS, BACK_FS), height: program(FULL_VS, HEIGHT_FS), ground: program(FULL_VS, GROUND_FS),
     planet: program(PLANET_VS, PLANET_FS), fall: program(FALL_VS, FALL_FS),
   };
   const planets = quads(3, 32), fire = quads(3, 80), sparks = quads(3, 900);
@@ -485,7 +495,12 @@ export function create(kit) {
       planets.send(); fire.send(); sparks.send();
       if (!ground) {
         ground = target(WIDE, WIDE / 2 * KINDS, { hdr: false, count: 2, mips: true, repeat: true });
-        into(ground); blend('off'); P.ground.use({}); full(); ground.mip();
+        const heights = target(ground.w, ground.h);
+        blend('off');
+        into(heights); P.height.use({}); full();
+        into(ground); P.ground.use({ heights: heights.tex }); full();
+        ground.mip();
+        heights.drop();
       }
       if (!drawn) { paint(sky, WHOLE, skyDot); drawn = true; }
       if (frame.close && nearFor !== view.join()) {
