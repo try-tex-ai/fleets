@@ -4,7 +4,7 @@
 
 import { RULES } from '../../game/rules/index.js';
 
-const LIFE = { shot: 8, died: 34, captured: 62, launch: 30, shieldEnd: 26 };
+const LIFE = { shot: 10, died: 34, captured: 62, launch: 30, shieldEnd: 26 };
 
 export function createEffects() {
   let list = [];

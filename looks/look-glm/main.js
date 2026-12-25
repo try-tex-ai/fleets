@@ -78,7 +78,7 @@ function fadeAt(tick) {
 }
 
 function draw() {
-  pipe.render({ state, fx, camera, tick: state.tick, fade: fadeAt(state.tick), hud });
+  pipe.render({ state, fx, camera, tick: state.tick, fade: fadeAt(state.tick), hud, noFx: params.get('nofx') === '1' });
 }
 
 // ---- a workbench, for looking at one hull close up ----------------------

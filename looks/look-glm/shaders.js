@@ -244,31 +244,35 @@ vec3 surface(vec2 q, float kind, float seed, vec2 sp, float f1, float f2) {
   vec3 A = uPalA[int(vExtra.x + 0.5)];
   vec3 B = uPalB[int(vExtra.x + 0.5)];
   if (kind < 0.5) {
-    // rock: dust, craters, a little ice at the poles
-    vec3 c = mix(A * 0.45, B, smoothstep(0.30, 0.72, f1));
-    float craters = smoothstep(0.52, 0.78, vnoise(sp * 8.0 + seed * 5.0));
-    c *= 1.0 - craters * 0.35;
-    float ice = smoothstep(0.82, 0.95, abs(q.y)) * smoothstep(0.3, 0.6, f2);
-    c = mix(c, vec3(0.62, 0.68, 0.72), ice * 0.7);
-    return c;
+    // rock: dust, craters, ice at the poles
+    vec3 c = mix(A * 0.40, B, smoothstep(0.24, 0.76, f1));
+    float craters = smoothstep(0.48, 0.86, vnoise(sp * 9.0 + seed * 5.0));
+    c *= 1.0 - craters * 0.30;
+    c = mix(c, B * 1.1, smoothstep(0.55, 0.95, vnoise(sp * 22.0)) * 0.25);
+    float ice = smoothstep(0.80, 0.95, abs(q.y)) * smoothstep(0.3, 0.6, f2);
+    return mix(c, vec3(0.62, 0.68, 0.74), ice * 0.8);
   }
   if (kind < 1.5) {
     // ocean: deep water, land, cloud
-    float land = smoothstep(0.46, 0.58, f1);
-    vec3 sea = mix(A * 0.30, vec3(0.01, 0.04, 0.09), 0.55);
-    vec3 ground = mix(A, B, smoothstep(0.2, 0.8, f2));
+    float land = smoothstep(0.44, 0.56, f1);
+    vec3 sea = mix(A * 0.35, vec3(0.01, 0.03, 0.07), 0.6);
+    vec3 ground = mix(A, B, smoothstep(0.15, 0.85, f2));
     vec3 c = mix(sea, ground, land);
-    float cloud = smoothstep(0.54, 0.78, fbm(sp * 3.1 + vec2(4.0, 1.0), 2));
-    c = mix(c, vec3(0.80, 0.84, 0.88), cloud * 0.65);
+    float cloud = smoothstep(0.50, 0.72, fbm(sp * 3.4 + vec2(4.0, 1.0), 2));
+    c = mix(c, vec3(0.78, 0.82, 0.88), cloud * 0.55);
     return c;
   }
-  // gas: bands and one storm
-  float bands = fbm(vec2(sp.x * 0.45 + f1 * 0.9, sp.y * 6.0), 4);
-  vec3 c = mix(A, B, smoothstep(0.25, 0.8, bands));
-  vec2 storm = (q - vec2(-0.28, 0.20)) * vec2(1.0, 2.6) / 0.26;
+  // gas: flowing bands, bright cloud streaks, one storm
+  float lat = sp.y * 2.6;
+  float turb = fbm(vec2(sp.x * 0.9 + f1 * 1.3, lat), 3);
+  float bands = sin(lat * 7.0 + turb * 3.2) * 0.5 + 0.5;
+  vec3 c = mix(A * 0.38, B, smoothstep(0.18, 0.82, bands));
+  float streak = smoothstep(0.52, 0.92, fbm(vec2(sp.x * 2.6 + f2 * 2.0, lat * 2.4), 2));
+  c = mix(c, B * 1.25, streak * 0.55);
+  c *= 0.86 + 0.28 * turb;
+  vec2 storm = (q - vec2(-0.26, 0.22)) * vec2(1.0, 2.4) / 0.20;
   float eye = exp(-dot(storm, storm));
-  c = mix(c, A * 1.25 + vec3(0.05, 0.03, 0.02), eye * 0.8);
-  c *= 0.9 + 0.2 * smoothstep(0.3, 0.7, f2);
+  c = mix(c, A * 1.6 + vec3(0.06, 0.03, 0.01), eye * 0.85);
   return c;
 }
 
@@ -303,9 +307,9 @@ void main() {
     vec2 rq = rot(-0.32) * q;
     rq.y /= 0.46;
     float rr = length(rq);
-    float band = smoothstep(1.66, 1.68, rr) * smoothstep(1.78, 1.76, rr);
+    float band = smoothstep(1.68, 1.695, rr) * smoothstep(1.775, 1.76, rr);
     band *= 1.0 - step(r, 1.0) * step(0.0, rq.y);
-    float gaps = 0.30 + 0.70 * smoothstep(0.34, 0.58, vnoise(vec2(rr * 46.0, seed * 3.0)));
+    float gaps = 0.18 + 0.82 * smoothstep(0.34, 0.62, vnoise(vec2(rr * 90.0, seed * 3.0)));
     float lit = 0.35 + 0.65 * smoothstep(-0.5, 0.7, q.x * 0.8 - q.y * 0.3);
     vec3 ringCol = mix(vec3(0.34, 0.38, 0.46), own, 0.10);
     float ra = band * gaps * lit * 0.16;
@@ -320,7 +324,7 @@ void main() {
     vec3 n = vec3(q, z);
     vec3 L = normalize(uLight);
     float ndl = dot(n, L);
-    float day = smoothstep(-0.10, 0.26, ndl);
+    float day = smoothstep(-0.04, 0.16, ndl);
     float diff = max(ndl, 0.0);
     vec2 sp = q * 1.15 + vec2(seed * 13.0, seed * 7.0);
     float f1 = fbm(sp * 2.2, 3);
@@ -328,18 +332,18 @@ void main() {
     float kind = size < 1.5 ? 0.0 : (size < 2.5 ? 1.0 : 2.0);
     vec3 surf = surface(q, kind, seed, sp, f1, f2);
     // Light and shadow across the sphere, with a warm line at the terminator.
-    float light = 0.02 + 0.72 * diff;
+    float light = 0.015 + 0.95 * pow(diff, 0.85);
     float term = smoothstep(0.0, 0.10, day) * (1.0 - smoothstep(0.10, 0.34, day));
     vec3 disc = surf * light;
     disc += vec3(1.0, 0.48, 0.20) * term * 0.10;
     // Air on the limb.
-    float fres = pow(1.0 - z, 2.6);
-    disc += mix(own, vec3(0.30, 0.44, 0.68), 0.45) * fres * (0.02 + 0.30 * day);
+    float fres = pow(1.0 - z, 4.0);
+    disc += mix(own, vec3(0.55, 0.72, 0.95), 0.55) * fres * (0.05 + 0.85 * day) * 0.55;
     // City lights on the night side of a held world.
     if (owner != 2) {
       float night = 1.0 - day;
-      float city = smoothstep(0.60, 0.86, fbm(sp * 10.0 + 5.0, 2));
-      disc += own * city * night * 0.9;
+      float city = smoothstep(0.66, 0.90, fbm(sp * 16.0 + 5.0, 2));
+      disc += own * city * night * 0.55;
     }
     // A glint on water and ice.
     vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -366,7 +370,7 @@ void main() {
     mark = lineMask(r - 1.10, 0.030, aa * 1.2) * 0.75;
     float ang = atan(q.y, q.x);
     float spike = abs(fract(ang / (PI / 3.0) + 0.5) - 0.5) * (PI / 3.0);
-    mark += smoothstep(0.18, 0.10, spike) * smoothstep(1.06, 1.13, r) * smoothstep(1.30, 1.22, r) * 0.75;
+    mark += smoothstep(0.085, 0.035, spike) * smoothstep(1.08, 1.14, r) * smoothstep(1.34, 1.26, r) * 0.85;
   } else {
     mark = lineMask(r - 1.07, 0.018, aa) * 0.45;
     markCol = vec3(0.55, 0.58, 0.62);
@@ -511,17 +515,17 @@ void main() {
   } else {
     partTail = sdQuad(vLocal, vec2(-5.6, 4.7), vec2(-5.6, -4.7), vec2(-11.3, -4.7), vec2(-11.3, 4.7));
   }
-  vec3 plateCol = mix(hullCol, vec3(0.55, 0.62, 0.68), 0.42);
+  vec3 plateCol = mix(hullCol, vec3(0.20, 0.25, 0.31), 0.55);
   vec3 albedo = mix(darkCol, hullCol, smoothstep(-1.6, 1.4, h));
   albedo = mix(albedo, plateCol, step(partWing, min(partNac, partTail)) * step(partWing, 0.0));
-  if (side > 0.5) albedo = mix(albedo, mix(hullCol, vec3(0.62, 0.34, 0.16), 0.45), step(partTail, 0.0));
+  if (side > 0.5) albedo = mix(albedo, mix(hullCol, vec3(0.50, 0.26, 0.12), 0.38), step(partTail, 0.0));
   vec3 col = albedo;
   col *= 0.08 + 1.34 * smoothstep(0.10, 0.96, lam);
   col *= 1.0 - groove * 0.55;
   // A hair of light on the seam's lip, and a sheen along the bevel.
   col += vec3(0.85, 0.92, 1.0) * lineMask(seam - 0.30, 0.09, px) * 0.22;
-  col += vec3(1.0) * pow(max(dot(n, hv), 0.0), 40.0) * 0.16;
-  col += hullCol * pow(1.0 - n.z, 2.0) * 0.12;
+  col += vec3(1.0) * pow(max(dot(n, hv), 0.0), 40.0) * 0.08;
+  col += hullCol * pow(1.0 - n.z, 2.0) * 0.07;
   // Running lights along the leading edge of each wing, in the side's colour.
   float lead = 1e9;
   if (side < 0.5) {
@@ -545,7 +549,7 @@ void main() {
   }
   float spineLight = lineMask(sdSeg(vLocal, vec2(-6.0, 0.0), vec2(5.5, 0.0)), 0.30, px);
   col += vec3(0.75, 0.85, 0.95) * spineLight * 0.35;
-  col += trim * (1.0 - smoothstep(0.0, px * 1.1, tips)) * (0.7 + small * 1.6);
+  col += trim * (1.0 - smoothstep(0.0, px * 1.1, tips)) * (0.32 + small * 1.1);
 
   // The canopy: dark glass with a cold gleam.
   if (side < 0.5) {
@@ -594,7 +598,7 @@ void main() {
     }
   }
   float flicker = 0.80 + 0.20 * sin(uTick * 1.9 + seed * 11.0);
-  col += engine * eng * (1.0 + small * 0.8);
+  col += engine * eng * (0.85 + small * 0.7);
   col += engine * flame * 0.55 * flicker;
   col += vec3(1.0, 1.0, 0.95) * exp(-length(vLocal - vec2(side < 0.5 ? -10.4 : -11.6, 0.0)) * 0.9) * 0.10;
 
@@ -738,37 +742,40 @@ void main() {
     float d = abs(vUV.y);
     float along = vUV.x * 0.5 + 0.5;
     float live = 1.0 - smoothstep(0.55, 1.0, t);
-    float core = exp(-d * d * 220.0);
-    float glow = exp(-d * d * 22.0);
-    col = vC.rgb * (glow * 0.9 + core * 2.2) * live;
-    col += vec3(1.0, 0.98, 0.92) * core * live * 0.8;
-    alpha = core * live * 0.55;
+    float core = exp(-d * d * 34.0);
+    float glow = exp(-d * d * 2.6);
+    float needle = exp(-d * d * 260.0);
+    col = (vC.rgb * (glow * 1.4 + core * 3.2) + vec3(1.0, 0.98, 0.92) * needle * 1.6) * live;
+    col *= smoothstep(1.0, 0.7, abs(vUV.y)) * smoothstep(0.0, 0.08, vUV.x * 0.5 + 0.5) * smoothstep(1.0, 0.92, vUV.x * 0.5 + 0.5);
+    alpha = core * live * 0.55 * smoothstep(1.0, 0.7, abs(vUV.y));
   } else if (kind == 1) {
-    // A death: a flash, a shell of fire, sparks, and smoke that outlives it.
+    // A death: a hot core, a shell of fire, a shockwave, sparks and smoke.
     vec2 p = vUV;
     float r = length(p);
-    float win = smoothstep(1.0, 0.62, r);
-    float flash = exp(-t * 11.0);
-    float shell = exp(-pow((r - (0.10 + 0.72 * t)) * 8.0, 2.0)) * (1.0 - t);
-    float fire = exp(-r * r / (0.05 + 0.30 * t)) * (1.0 - t);
-    float smoke = exp(-r * r / (0.12 + 1.1 * t)) * smoothstep(0.10, 0.35, t) * (1.0 - smoothstep(0.6, 1.0, t)) * win;
+    float win = smoothstep(1.0, 0.55, r);
+    float core = exp(-t * 15.0) * exp(-r * r * 10.0);
+    float fire = exp(-r * r / (0.05 + 0.20 * t)) * (1.0 - smoothstep(0.45, 1.0, t));
+    float shell = exp(-pow((r - (0.10 + 0.86 * t)) * 12.0, 2.0)) * (1.0 - t);
+    float smoke = exp(-r * r / (0.10 + 1.0 * t)) * smoothstep(0.08, 0.30, t) * (1.0 - smoothstep(0.55, 1.0, t));
     float sparks = 0.0;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 12; i++) {
       float h = hash11(seed * 91.0 + float(i) * 3.7);
       float ang = h * TAU;
-      float sp = 0.25 + 0.85 * hash11(seed * 57.0 + float(i) * 7.1);
+      float sp = 0.25 + 0.95 * hash11(seed * 57.0 + float(i) * 7.1);
       vec2 dir = vec2(cos(ang), sin(ang));
-      float dd = length(p - dir * sp * (0.2 + 1.15 * t));
-      sparks += exp(-dd * dd * 160.0) * (1.0 - t);
+      float dd = length(p - dir * sp * (0.15 + 1.25 * t));
+      sparks += exp(-dd * dd * 220.0) * (1.0 - smoothstep(0.55, 1.0, t));
     }
-    vec3 hot = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.42, 0.08), smoothstep(0.0, 0.45, t));
-    col = hot * (flash * 3.0 + shell * 1.5 + fire * 1.7);
-    col += vec3(1.0, 0.75, 0.35) * sparks * 1.6;
-    col += vC.rgb * shell * 0.5;
-    alpha = clamp(flash * 0.85 + shell * 0.45, 0.0, 1.0) * win;
-    float sm = smoke * 0.55;
-    col = mix(col, vec3(0.05, 0.045, 0.05), sm);
-    alpha = mix(alpha, sm, 0.8);
+    vec3 col = vec3(1.0, 0.94, 0.82) * core * 3.2;
+    col += vec3(1.0, 0.44, 0.07) * fire * 1.7;
+    col += vec3(1.0, 0.62, 0.20) * shell * 1.8;
+    col += vec3(1.0, 0.80, 0.45) * sparks * 1.3;
+    col += vC.rgb * shell * 0.35;
+    float sm = smoke * 0.5;
+    col = mix(col, vec3(0.06, 0.05, 0.055), sm);
+    col *= win;
+    float alpha = clamp(core + fire * 0.55 + shell * 0.4, 0.0, 1.0);
+    alpha = mix(alpha, sm, 0.75) * win;
   } else if (kind == 2) {
     // A world taken: a flash from the whole disc, a ring out to the lane,
     // and rays of the new owner's colour.
@@ -779,15 +786,16 @@ void main() {
     float ang = atan(p.y, p.x);
     float rays = pow(abs(cos(ang * 6.0 + seed * 6.0)), 14.0) * exp(-r * 1.3) * (1.0 - smoothstep(0.0, 0.6, t));
     float win = smoothstep(1.0, 0.55, r);
-    col = (vC.rgb * (flash * 2.4 + ring * 2.0 + rays * 0.7) + vec3(1.0, 0.98, 0.95) * flash * 1.6) * win;
-    alpha = clamp(flash + ring * 0.6, 0.0, 1.0) * win * 0.8;
+    col = (vC.rgb * (flash * 1.5 + ring * 1.5 + rays * 0.6) + vec3(1.0, 0.98, 0.95) * flash * 1.1) * win;
+    alpha = clamp(flash + ring * 0.5, 0.0, 1.0) * win * 0.8;
   } else if (kind == 3) {
     // A fleet launched: a dim corridor with a pulse travelling down it.
     float d = abs(vUV.y);
     float along = vUV.x * 0.5 + 0.5;
     float pulse = exp(-pow((along - fract(t * 1.6)) * 7.0, 2.0));
     float live = 1.0 - smoothstep(0.5, 1.0, t);
-    col = vC.rgb * (exp(-d * d * 40.0) * 0.35 + exp(-d * d * 5.0) * 0.10 + pulse * 0.9) * live;
+    col = vC.rgb * (exp(-d * d * 40.0) * 0.35 + exp(-d * d * 5.0) * 0.10 + pulse * 0.7) * live;
+    col *= smoothstep(1.0, 0.75, abs(vUV.y));
     alpha = 0.0;
   } else {
     // A shield broken: the bubble's shell, thrown outward in shards.
@@ -797,8 +805,8 @@ void main() {
     float ang = atan(p.y, p.x);
     float shards = smoothstep(0.35, 0.9, abs(cos(ang * 9.0))) * exp(-r * 2.0) * (1.0 - t);
     float win = smoothstep(1.0, 0.5, r);
-    col = vC.rgb * (shell * 2.0 + shards * 1.2) * win;
-    alpha = shell * 0.5 * win;
+    col = vC.rgb * (shell * 1.5 + shards * 0.9) * win;
+    alpha = shell * 0.45 * win;
   }
   outColor = vec4(col, alpha);
 }
@@ -893,7 +901,7 @@ void main() {
     float d = texture(uAtlas, uv).r * 0.32 - 0.16;
     float aa = max(fwidth(d) * 1.1, 0.002);
     float inside = 1.0 - smoothstep(-aa, aa, d);
-    float outer = 1.0 - smoothstep(-aa, aa, d - 0.05);
+    float outer = 1.0 - smoothstep(-aa, aa, d - 0.085);
     float glow = exp(-max(d, 0.0) * 16.0) * 0.30;
     vec3 dark = vec3(0.015, 0.02, 0.035);
     col = dark * max(outer - inside, 0.0) + vStyle.rgb * inside + vStyle.rgb * glow;
