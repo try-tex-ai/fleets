@@ -62,6 +62,10 @@ chooses where ships fly. A planet's strength is 10 per size.
 
 ### draw(ctx, x, y, heading, colour)
 
+This is how the ship looks in the simple look (`?look=simple`, and wherever
+WebGL2 is missing or fails). The battle itself draws every ship with the hulls
+in `game/draw/gl/battle.js`; see "How the battle is drawn", below.
+
 Draw the ship on the canvas `ctx`, centred on `(x, y)`, nose pointing at
 `heading` (radians, 0 = right, y grows downward), about 12 pixels across,
 filled with `colour`. Draw only the ship's own shape: the screen adds what
@@ -256,6 +260,59 @@ and every level against three simulated people from `test/people.js`
 minutes, and a slow beginner, who on easy must win). To see how people fare
 against a level with more seeds, or with a level's numbers changed for one
 run: `node tools/people-vs-rival.js easy 16 buildRate=0.5`.
+
+## How the battle is drawn
+
+`game/draw/picture.js` decides which look is on the screen. The simple look is
+`game/draw/view.js`, in 2D. The other is `game/draw/gl/`, in WebGL2, with the
+marks on a second canvas over it:
+
+| file | holds |
+| --- | --- |
+| `marks.js` | counts, owners, shields, build marks, the drag, the corners, the words |
+| `worlds.js` | planets, how one changes hands, the sky and sun, the camera |
+| `battle.js` | ships and hulls, engines, trails, shots, explosions, wreckage |
+| `index.js` | the order of a frame, and what each part is given |
+| `finish.js` | the targets, the glow, shock waves and film |
+| `dots.js` | how many dots the battle takes, and when it drops |
+| `shared.js` | `hash`, the sides' lights, pieces of shader |
+| `webgl.js` | programs, targets, lists of quads |
+
+Each of the first three has its own shaders, lists and textures, so change one
+without touching the others. The comment at the top of `index.js` is the whole
+agreement between them. In short, a frame is: `worlds.camera`; `stage` of worlds
+and battle; the pools of light; `worlds.under`; `battle.draw`; `worlds.over`;
+`finish.js`; `marks.map`; `marks.screen`.
+
+**To add an effect:** in `follow`, keep what happened as plain data with the
+tick `t` it happened at. In `stage`, add quads to your lists for its age. There
+too it can add light (`frame.lights.add(x, y, radius, 0, r, g, b, 0)`), a shock
+wave (`frame.waves.push([x, y, radius, strength])`) or a shake of the battle
+(`frame.shake[0] += pixels`). To move the camera, return `[x, y, width, height]`
+from `camera` in `worlds.js`: a touch ends it at once. Take chances from
+`hash()` and time from `t`, never `Math.random()` or a clock. When
+`frame.reduced` is true, draw no flash: shock waves, shake and camera are
+already off.
+
+**To warm it up:** nothing may be drawn for the first time during a match, or
+that frame stalls. `rehearse` plays one busy, made-up tick through the same code
+before the start screen takes a tap. An effect of an event that is in
+`rehearsal()` in `index.js`, and that shows at 2, 12 or 40 ticks old, needs
+nothing more. For a new event, or a planet, ship or shield that draws in a new
+way, add a line there. The marks are rehearsed too, once.
+
+**When it breaks:** a part that throws is left out of the frame and the rest is
+drawn; the error is reported, and fails the pictures. A shader that does not
+compile sends the page to the simple look, and is reported too.
+
+**To watch it:**
+
+```
+node .github/eyes/see.mjs chain --out /tmp/look                  # add --reduced, or --query look=simple
+node .github/eyes/see.mjs --touch --out /tmp/look                # a finger plays
+```
+
+The page has at most 1600x900 dots for the battle; `--query dots=full` lifts that.
 
 ## Pictures
 

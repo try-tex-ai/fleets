@@ -21,6 +21,9 @@ import { TAU, WHO, FIRE, hash, clamp, ease, SUNP, FULL_VS, PLACE } from './share
 //                      furnace, and one great engine. Wide at the bow.
 
 const ROLLS = 7, ROLL_STEP = 0.22; // radians of bank between pictures
+// The pictures measure 23.3 by 13.1 (blue) and 23.6 by 14.3 (red), at the
+// bank where each is widest. Drawn, both are made 24 long and 12.9 wide.
+const FIT = [[24 / 23.3, 12.9 / 13.13], [24 / 23.63, 12.9 / 14.33]];
 const HULL_CELL = [256, 144], HULL_BOX = [14, 7.875];
 
 const HULL_FS = `
@@ -133,7 +136,7 @@ const SHIP_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; lay
 out vec2 h; flat out vec4 B,D; flat out vec3 lit; flat out vec2 ld; flat out vec2 sn; flat out vec4 rolls; flat out vec2 at; uniform sampler2D light; ${PLACE}
 vec3 L(vec2 p){ vec2 q=(p-view.xy)/view.zw; vec3 l=textureLod(light,vec2(q.x,1.-q.y),0.).rgb; return l/(1.+l*.3); }
 void main(){ vec2 k=corner(); h=k*vec2(${HULL_BOX[0]}.,${HULL_BOX[1]}); if(b.w>-.5) h=c.xy+k*9.;
-  float s=sin(a.z),co=cos(a.z); vec2 g=h-c.xy; vec2 p=a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y); sn=vec2(s,co); B=b;D=c; at=a.xy;
+  float s=sin(a.z),co=cos(a.z); vec2 g=(h-c.xy)*(b.x<.5?vec2(${FIT[0].map((n) => n.toFixed(4))}):vec2(${FIT[1].map((n) => n.toFixed(4))})); vec2 p=a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y); sn=vec2(s,co); B=b;D=c; at=a.xy;
   vec3 up=L(a.xy-vec2(0,11)),dn=L(a.xy+vec2(0,11)),le=L(a.xy-vec2(11,0)),ri=L(a.xy+vec2(11,0)); lit=(up+dn+le+ri)*.25;
   vec3 w=vec3(.4,.4,.2); ld=vec2(dot(ri-le,w),dot(dn-up,w))/(dot(lit,w)+.05);
   float f=clamp(a.w/.22+${(ROLLS - 1) / 2}.,0.,${ROLLS - 1}.); float f0=min(floor(f),${ROLLS - 2}.); rolls=vec4(f0,f0+1.,f-f0,0.);

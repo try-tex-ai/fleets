@@ -56,11 +56,11 @@ export function createPicture(canvas, { simple = false, full = false, still = fa
       const made = createBattle(canvas, guard);
       made.resize(sizes = wanted());
       made.rehearse((state, from, level, fail) => {
-        const drag = { sources: [0, 3], target: 8, x: 640, y: 250, hold: null };
+        const drag = { sources: [0, 3], target: 8, x: 640, y: 250, hold: null }, hold = { planet: 0, time: 0.5, progress: 0.5, blocked: false };
         const over = { winner: 'red', reason: 'red took every planet and ship of blue', tick: 60 };
-        drawMarks({ ...state, over }, from, { screen: 'end', over: 0, view: WHOLE, t: from.t }, { screen: 'end', level: 'easy', pressed: null, drag: null }, fail);
-        for (const [screen, more] of [['play', { drag }], ['play', { drag: { ...drag, target: 0, hold: { planet: 0, time: 0.5, progress: 0.5, blocked: false } } }], ['play', { drag: { ...drag, target: 0, hold: { planet: 0, time: 0.5, progress: 0, blocked: true } } }], ['title', {}]]) {
-          drawMarks(state, from, { screen, over: 0, view: WHOLE, t: from.t }, { screen, level: 'easy', pressed: null, drag: null, ...more }, fail);
+        if (from.t < 5) for (const [screen, dragged] of [['play', drag], ['play', { ...drag, hold }], ['play', { ...drag, hold: { ...hold, progress: 0, blocked: true } }], ['end', null], ['title', null]]) {
+          drawMarks({ ...state, over }, from, { screen, over: 0, view: WHOLE, t: from.t }, { screen, level: 'easy', pressed: null, drag: dragged }, fail);
+          made.press(top);
         }
         made.draw({ state, t: from.t, view: WHOLE, screen: 'play', over: 0, finger: false, close: false, reduced: false }, level, from.memory);
       });

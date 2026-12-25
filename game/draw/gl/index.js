@@ -150,6 +150,16 @@ export function createBattle(canvas, guard) {
       while (drawn < sizes.length) drawFrame(state, story, drawn++, fail);
     },
 
+    // Makes the browser really draw what is on a 2D canvas, by taking it as a
+    // texture. Left alone, it drops what is cleared before it was shown, and
+    // then a mark that was rehearsed is still drawn for the first time in a match.
+    press(canvas2d) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas2d);
+      gl.deleteTexture(t);
+    },
+
     // Waits until all that was asked for is drawn.
     settle: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)),
 
@@ -165,9 +175,10 @@ export function createBattle(canvas, guard) {
 
 // One of everything a match can show, and the events of one busy tick.
 function rehearsal() {
-  const state = createMatch({ seed: 1 }), events = [], { planets, ships } = state;
+  const state = createMatch({ seed: 1, buildRate: { red: 0.4 } }), events = [], { planets, ships } = state;
   const side = (i) => ['blue', 'red', 'neutral'][i % 3];
   planets.forEach((p, i) => { p.owner = side(i); p.strength = p.maxStrength * (i + 1) / 9; });
+  for (const s of ['blue', 'red']) Object.assign(state.shields[s], { count: 1, recharge: state.shieldRecharge / 2 });
   planets[0].shield = { side: 'blue', until: 800 };
   planets[1].shield = { side: 'red', until: 100 };
   ships.forEach((s, i) => {
