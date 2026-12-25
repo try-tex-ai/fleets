@@ -180,7 +180,7 @@ void main(){
   }
   float sun=dot(nn,SUN);
   float day=smoothstep(-.12,.35,dot(n,SUN));
-  col=alb*(max(0.,sun)*vec3(1.75,1.55,1.35)*day+vec3(.035,.05,.09));
+  col=alb*(max(0.,sun)*vec3(2.45,2.15,1.85)*day+vec3(.07,.09,.15));
   col+=vec3(1.,.85,.6)*spec*pow(max(0.,dot(reflect(-SUN,nn),vec3(0,0,1))),24.)*day;
   // clouds
   if(uKind<.5||uKind>4.5){
@@ -216,6 +216,7 @@ void main(){
   float fres=pow(1.-n.z,2.6);
   col=mix(col,air*(.15+day*1.1),fres*.75);
   col+=own*pow(1.-n.z,3.)*(side>.5?.75:.15);
+  col+=mix(air,vec3(1),.5)*pow(1.-n.z,3.)*max(0.,dot(n,SUN)+.25)*1.3;
   col+=alb*lightsAt(wp0+vec3(0,0,n.z*R),n)*.7;
   // the taking: a burning front
   if(uWipe<1.) col+=mix(uOwner,vec3(1),.5)*exp(-abs(front)*9.)*3.5*(1.-uWipe*.6);
@@ -226,7 +227,7 @@ void main(){
   float sunside=clamp(dot(normalize(p),normalize(SUN.xy))*.6+.55,0.,1.);
   vec3 air=uKind<.5?vec3(.25,.55,1.):uKind<1.5?vec3(1.,.35,.12):uKind<2.5?vec3(.95,.7,.45):uKind<3.5?vec3(.5,.8,1.):uKind<4.5?vec3(.45,.4,.5):vec3(.3,.9,.7);
   vec3 c=mix(air,own,side>.5?.55:0.);
-  col+=c*exp(-max(d,0.)/(R*.11))*(.15+sunside*.75)*(1.-al);
+  col+=c*(exp(-max(d,0.)/(R*.09))*(.12+sunside*sunside*1.15)+exp(-max(d,0.)/(R*.3))*.12)*(1.-al);
   col+=own*exp(-max(d,0.)/(R*.3))*(side>.5?.1:0.)*(1.-al);
  }
  if(uKind>1.5&&uKind<2.5){

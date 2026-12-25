@@ -7,7 +7,7 @@ export const hash = (a, b = 0) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-export const TRAIL = 34; // ticks of path a drive leaves behind it
+export const TRAIL = 56; // ticks of path a drive leaves behind it
 
 export function createFx() {
   const ships = new Map(); // id -> {side, path, n, x, y, vx, vy, angle, bank, born, hit}

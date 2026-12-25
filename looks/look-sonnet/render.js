@@ -114,7 +114,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
         sprite(glow, x, y, w * 2.2, w * 2.2, 0, 0, 0, 0, col, (0.2 + 0.3 * flying) * thrust);
         // the path this drive has flown
         if (!m || s.side === 'neutral') continue;
-        const count = Math.min(m.n, flying > 0 ? TRAIL : 22);
+        const count = Math.min(m.n, flying > 0 ? Math.round(22 + (TRAIL - 22) * flying) : 22);
         let px = x, py = y, pnx = -sn, pny = c, pa = 1;
         for (let k = 3; k < count; k += 3) {
           const i = (((m.n - 1 - k) % TRAIL) + TRAIL) % TRAIL * 2;
@@ -336,7 +336,7 @@ export function createRenderer(canvas, { calm = false } = {}) {
       k *= unit;
       const text = String(n);
       const c = MARK[side];
-      const hh = 21 * k, adv = 19 * k;
+      const hh = 20 * k, adv = 18 * k;
       const hw = Math.max(hh * (side === 'red' ? 1.55 : 1.1), (text.length * adv) / 2 + (side === 'red' ? 14 : 9) * k);
       put(L.ui, x, y, hw + 2 * k, hh + 2 * k, SIDE[side], 0, 0, 0, c[0], c[1], c[2], 1);
       for (let i = 0; i < text.length; i++) {
@@ -347,14 +347,16 @@ export function createRenderer(canvas, { calm = false } = {}) {
     for (const s of state.ships) if (s.planet !== null) here[s.planet][s.side]++;
     for (const p of state.planets) {
       const c = here[p.id];
-      tag(p.x, p.y, p.owner, c[p.owner]);
+      // the count hangs under its world, so the world itself is seen
+      const y = p.y + p.radius + 17 * unit;
+      tag(p.x, y, p.owner, c[p.owner]);
       const others = ['blue', 'red'].filter((s) => s !== p.owner && c[s] > 0);
-      others.forEach((s, i) => tag(p.x + (others.length > 1 ? (i ? 34 : -34) * unit : 0), p.y + p.radius + (p.y > 660 ? -p.radius * 2 - 24 : 22), s, c[s], 0.9));
+      others.forEach((s, i) => tag(p.x + (others.length > 1 ? (i ? 34 : -34) * unit : 0), p.y - p.radius - 18 * unit, s, c[s], 0.9));
       // how fast it builds: one spark for each size
       if (p.owner !== 'neutral') {
         const m = MARK[p.owner];
         for (let i = 0; i < p.size; i++) {
-          put(L.ui, p.x + (i - (p.size - 1) / 2) * 8 * unit, p.y - 27 * unit, 2.6 * unit, 2.6 * unit, p.owner === 'red' ? 1 : 0, 0, 0, 0, m[0], m[1], m[2], 1);
+          put(L.ui, p.x + (i - (p.size - 1) / 2) * 9 * unit, y + 26 * unit, 3 * unit, 3 * unit, p.owner === 'red' ? 1 : 0, 0, 0, 0, m[0], m[1], m[2], 1);
         }
       }
     }
