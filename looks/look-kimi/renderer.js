@@ -263,19 +263,23 @@ export class Renderer {
         const gap = 4;
         const width = planet.size * pip + (planet.size - 1) * gap + 12;
         const y = planet.y + planet.radius + 34;
-        roundedRect(ctx, planet.x - width / 2, y - 8, width, 16, 8);
+        ctx.save();
+        ctx.translate(planet.x, y);
+        ctx.scale(1 / scale, 1 / scale);
+        roundedRect(ctx, -width / 2, -8, width, 16, 8);
         ctx.fillStyle = 'rgba(2, 7, 16, 0.82)';
         ctx.fill();
         ctx.strokeStyle = COLOUR[planet.owner];
         ctx.lineWidth = 1.3;
         ctx.stroke();
         for (let i = 0; i < planet.size; i++) {
-          const x = planet.x - width / 2 + 6 + pip / 2 + i * (pip + gap);
+          const x = -width / 2 + 6 + pip / 2 + i * (pip + gap);
           ctx.beginPath();
-          ctx.arc(x, y, 3.1, 0, TAU);
+          ctx.arc(x, 0, 3.1, 0, TAU);
           ctx.fillStyle = full ? COLOUR[planet.owner] : '#e6f8ff';
           ctx.fill();
         }
+        ctx.restore();
       }
     }
     for (const event of effects.captures) {
@@ -290,14 +294,18 @@ export class Renderer {
       const y = planet.y - planet.radius - 34;
       const text = 'WORLD TAKEN';
       const width = ctx.measureText(text).width + 30;
-      roundedRect(ctx, planet.x - width / 2, y - 18, width, 36, 6);
+      ctx.save();
+      ctx.translate(planet.x, y);
+      ctx.scale(1 / scale, 1 / scale);
+      roundedRect(ctx, -width / 2, -18, width, 36, 6);
       ctx.fillStyle = 'rgba(3, 8, 18, 0.88)';
       ctx.fill();
       ctx.strokeStyle = COLOUR[event.to];
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#f5fbff';
-      ctx.fillText(text, planet.x, y + 1);
+      ctx.fillText(text, 0, 1);
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
     ctx.setTransform(sx, 0, 0, sy, 0, 0);

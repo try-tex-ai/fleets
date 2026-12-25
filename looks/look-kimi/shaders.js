@@ -62,11 +62,11 @@ void main() {
   float filament = fbm(p * 2.1 + vec2(cloud * 2.4, warp));
   float lane = exp(-pow((world.y - 355.0 - sin(world.x * 0.004) * 105.0) / 300.0, 2.0));
   float veil = smoothstep(0.33, 0.78, cloud) * lane;
-  vec3 colour = vec3(0.004, 0.007, 0.020);
-  colour += vec3(0.018, 0.025, 0.072) * cloud;
-  colour += vec3(0.052, 0.038, 0.115) * veil;
-  colour += vec3(0.008, 0.066, 0.079) * pow(max(0.0, filament - 0.38), 1.5) * lane;
-  colour += vec3(0.115, 0.047, 0.022) * pow(max(0.0, cloud - 0.57), 2.0) * lane;
+  vec3 colour = vec3(0.006, 0.010, 0.026);
+  colour += vec3(0.028, 0.036, 0.090) * cloud;
+  colour += vec3(0.090, 0.050, 0.180) * veil;
+  colour += vec3(0.015, 0.110, 0.130) * pow(max(0.0, filament - 0.34), 1.4) * lane;
+  colour += vec3(0.180, 0.060, 0.030) * pow(max(0.0, cloud - 0.54), 1.8) * lane;
   colour += stars(world, 91.0, 0.43, 0.78);
   colour += stars(world + 37.0, 47.0, 0.76, 0.42);
   vec2 centred = vUv - 0.5;
@@ -126,8 +126,8 @@ void main() {
     vec3 surface;
     if (style < 0.5) {
       float land = smoothstep(0.48, 0.59, texture + detail * 0.16);
-      surface = mix(vec3(0.018, 0.095, 0.16), vec3(0.12, 0.29, 0.25), land);
-      surface = mix(surface, vec3(0.31, 0.43, 0.30), smoothstep(0.63, 0.78, detail) * land);
+      surface = mix(vec3(0.015, 0.120, 0.220), vec3(0.08, 0.32, 0.28), land);
+      surface = mix(surface, vec3(0.29, 0.47, 0.32), smoothstep(0.63, 0.78, detail) * land);
       float clouds = smoothstep(0.57, 0.72, fbm(vP * 5.5 + vec2(id, 3.0)));
       surface = mix(surface, vec3(0.69, 0.83, 0.87), clouds * 0.58);
       float ice = smoothstep(0.70, 0.93, abs(vP.y) + detail * 0.12);
@@ -165,8 +165,8 @@ void main() {
   float halo = exp(-outside * 4.6) * smoothstep(2.25, 1.0, radius) * (1.0 - step(0.995, radius));
   float atmosphere = exp(-abs(radius - 1.025) * 25.0) * (0.45 + 0.55 * max(0.0, dot(normalize(vec3(vP, 0.2)), normalize(vec3(-0.6, -0.7, 0.5)))));
   float glow = halo * 0.30 + atmosphere * 0.52;
-  colour += faction * glow * (0.7 + 0.3 * (1.0 - vExtra.x));
-  alpha = max(alpha, glow * 0.60);
+  colour += faction * glow * (0.95 + 0.3 * (1.0 - vExtra.x));
+  alpha = max(alpha, glow * 0.72);
   float angle = atan(vP.y, vP.x);
   float ringRadius = 1.29 + vExtra.y * 0.035;
   float ring = exp(-abs(radius - ringRadius) * 90.0);
@@ -285,13 +285,15 @@ void main() {
   float engine = exp(-length((q - vec2(-10.65, engineY)) * vec2(0.85, 1.3)) * 1.25);
   float engineCore = exp(-length((q - vec2(-10.8, engineY)) * vec2(1.6, 2.4)) * 2.3);
   float shipGlow = exp(-max(hull, 0.0) * 0.65) * 0.12 * (1.0 - mask);
-  float trailAlpha = trail * 0.22 * flicker + engine * 0.20 + shipGlow;
-  vec3 trailColour = faction * (trail * 0.58 + engine * 1.15 + shipGlow * 0.8) + vec3(0.75, 0.92, 1.0) * engineCore * 1.6;
+  float trailAlpha = trail * 0.32 * flicker + engine * 0.28 + shipGlow;
+  vec3 trailColour = faction * (trail * 0.85 + engine * 1.35 + shipGlow * 0.8) + vec3(0.75, 0.92, 1.0) * engineCore * 1.6;
   float topLight = clamp(0.76 - p.y * 0.072 + p.x * 0.012, 0.18, 1.0);
   float bevel = clamp(-hull / 1.35, 0.0, 1.0);
-  vec3 metal = blue ? vec3(0.15, 0.27, 0.35) : vec3(0.34, 0.19, 0.19);
+  vec3 metal = blue ? vec3(0.24, 0.40, 0.48) : vec3(0.38, 0.22, 0.22);
   if (side < 0.5) metal = vec3(0.27, 0.29, 0.31);
   vec3 hullColour = metal * (0.40 + topLight * 0.85);
+  float armour = 1.0 - smoothstep(-0.2, 0.25, ellipse(p - vec2(-1.0, -0.25), vec2(6.7, 1.15)));
+  hullColour = mix(hullColour, vec3(0.40, 0.55, 0.60) * (0.45 + topLight * 0.70), armour * (blue ? 0.52 : 0.30));
   hullColour += vec3(0.36, 0.46, 0.52) * pow(1.0 - bevel, 2.0) * topLight * 0.65;
   float lowerPlate = smoothstep(0.2, 1.2, p.y) * mask;
   hullColour *= 1.0 - lowerPlate * 0.24;
@@ -311,7 +313,7 @@ void main() {
   float scar = smoothstep(0.72, 0.92, sin(p.x * 4.3 + seed) * sin(p.y * 7.1 - seed) * 0.5 + 0.5) * damage;
   hullColour = mix(hullColour, vec3(0.12, 0.055, 0.035), scar * 0.7);
   float rim = exp(-abs(hull + 0.18) * 3.8);
-  hullColour += mix(vec3(0.45, 0.59, 0.65), faction, 0.38) * rim * 0.48;
+  hullColour += mix(vec3(0.45, 0.59, 0.65), faction, 0.38) * rim * 0.34;
   vec3 premult = trailColour * trailAlpha;
   float alpha = trailAlpha;
   premult = hullColour * mask + premult * (1.0 - mask);
@@ -401,16 +403,29 @@ void main() {
   if (capture < 0.5) {
     float expand = 1.0 - pow(1.0 - min(t * 2.5, 1.0), 3.0);
     float fireRadius = 0.08 + expand * 0.46;
-    float distorted = r + (n - 0.5) * 0.18 * expand;
-    float fire = (1.0 - smoothstep(fireRadius * 0.45, fireRadius, distorted)) * (1.0 - smoothstep(0.18, 0.68, t));
-    float shell = exp(-abs(distorted - fireRadius) * 21.0) * (1.0 - smoothstep(0.25, 0.76, t));
+    float distorted = r + (n - 0.5) * 0.34 * expand;
+    float torn = smoothstep(0.20, 0.60, n + (1.0 - r / max(fireRadius, 0.01)) * 0.23);
+    float fire = (1.0 - smoothstep(fireRadius * 0.38, fireRadius, distorted)) * (1.0 - smoothstep(0.12, 0.53, t)) * (0.35 + torn * 0.85);
+    float shell = exp(-abs(distorted - fireRadius) * 18.0) * (1.0 - smoothstep(0.20, 0.64, t)) * (0.4 + n);
     float core = exp(-r * r * 45.0) * (1.0 - smoothstep(0.0, 0.22, t));
     float waveRadius = 0.10 + t * 1.10;
     float wave = exp(-abs(r - waveRadius) * 70.0) * (1.0 - t) * (1.0 - t);
-    float spokes = pow(abs(cos(angle * 4.0 + seed * 2.3)), 45.0);
+    float spokes = pow(abs(cos(angle * 7.0 + seed * 2.3 + n * 2.0)), 52.0);
     float sparks = spokes * exp(-abs(r - waveRadius * 0.80) * 16.0) * (1.0 - smoothstep(0.2, 0.85, t));
+    float ejecta = 0.0;
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      float a = hash11(seed * 17.0 + fi * 9.3) * 6.2831853;
+      vec2 direction = vec2(cos(a), sin(a));
+      vec2 at = direction * (0.06 + t * (0.55 + hash11(seed + fi) * 0.60));
+      vec2 delta = vP - at;
+      float along = dot(delta, direction);
+      float across = abs(delta.x * direction.y - delta.y * direction.x);
+      float streak = exp(-across * 210.0) * exp(-abs(along + 0.018) * 42.0) * step(-0.07, along) * step(along, 0.025);
+      ejecta += streak * (1.0 - smoothstep(0.45, 0.95, t));
+    }
     vec3 fireColour = mix(vec3(1.0, 0.16, 0.015), vec3(1.0, 0.88, 0.43), clamp(core * 2.0 + (1.0 - t) * 0.55, 0.0, 1.0));
-    colour = fireColour * (fire * 1.15 + shell * 0.8 + core * 2.3) + faction * (wave * 0.7 + sparks * 0.85);
+    colour = fireColour * (fire * 1.05 + shell * 0.72 + core * 2.3 + ejecta * 1.6) + faction * (wave * 0.85 + sparks * 0.85);
     float smoke = (1.0 - smoothstep(fireRadius * 0.65, fireRadius * 1.3 + t * 0.25, distorted))
                 * smoothstep(0.12, 0.38, t) * (1.0 - smoothstep(0.55, 1.0, t));
     colour = mix(colour, vec3(0.055, 0.045, 0.065) * smoke, smoke * 0.65);
