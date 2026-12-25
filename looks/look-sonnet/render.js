@@ -613,7 +613,9 @@ export function createRenderer(canvas, { calm = false } = {}) {
   // Use every program once, with something to draw, before the page is ready.
   function warm(state) {
     const fake = {
-      ships: new Map(), worlds: [], shots: [{ side: 'blue', x: 0, y: 0, tx: 9, ty: 9, born: state.tick, seed: 0.5, target: 1 }],
+      // a path, so that the trail shader is used too
+      ships: new Map([[-1, { angle: 0, bank: 0, born: 0, hit: -99, flying: state.tick, n: 12, path: Float32Array.from({ length: TRAIL * 2 }, (_, i) => i * 3) }]]),
+      worlds: [], shots: [{ side: 'blue', x: 0, y: 0, tx: 9, ty: 9, born: state.tick, seed: 0.5, target: 1 }],
       blasts: [{ x: 5, y: 5, vx: 0, vy: 0, side: 'red', born: state.tick - 10, seed: 3, big: 1.5 }], falls: [], launches: [], bombs: [],
     };
     const one = { ...state, ships: [...state.ships, { id: -1, side: 'red', planet: null, x: 3, y: 3, heading: 0 }] };
