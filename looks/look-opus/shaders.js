@@ -203,8 +203,8 @@ void main(){
   vec3 mc=B.x>1.5?vec3(.40,.44,.50):mine*(B.x<.5?1.15:.85);
   float m1=mark*done*hold, m2=dim*done*(1.-hold)*.16; col=col*(1.-m1*.8)+mc*(m1*1.25+m2); al=max(al,m1*.9);
   // A raised shield: a shell of plates.
-  if(D.y>.01){ float s=(d-21.)/1.; float shell=exp(-abs(s)*.55)+.10*smoothstep(0.,-20.,-abs(s+12.))+.0; float cells=.6+.4*step(.12,abs(fract(an*18.+t*.002)-.5));
-    float rim=smoothstep(1.,0.,abs(s)*.4); col+=side*(shell*.9*cells+rim*1.3+.05*step(s,0.)*(1.-al))*D.y; }
+  if(D.y>.01){ float s=d-20., in2=step(s,0.); vec2 hx=vec2(an*24.,(d+3.)/7.); hx.x+=.5*step(.5,fract(hx.y*.5)); vec2 e=abs(fract(hx)-.5); float seams=smoothstep(.40,.48,max(e.x,e.y));
+    float sheen=.55+.45*sin(an*12.57+t*.03); col+=side*D.y*(exp(-abs(s)*1.1)*(1.4+sheen)+in2*exp(s*.13)*(.16+.55*seams*sheen)*smoothstep(4.,9.,d)); }
   o=vec4(col,al); }`;
 
 // Trails. a: from to, b: half widths, brightness at each end, c: colour, softness
@@ -301,7 +301,7 @@ float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return 
 void main(){ vec2 p=view.xy+vec2(uv.x,1.-uv.y)*view.zw; vec2 b=bend(p,w0)+bend(p,w1)+bend(p,w2); vec2 u=uv-vec2(b.x,-b.y)/view.zw;
   vec3 c=texture(scene,u).rgb+texture(bloom,u).rgb*.24;
   float v=length((uv-.5)*vec2(1.,.8)); c*=1.-.55*smoothstep(.35,.85,v);
-  c*=1.12; float top=max(c.r,max(c.g,c.b)); c=mix(c,vec3(top),smoothstep(2.5,14.,top)*.45); // the hottest light goes white
+  c=max(c*1.16-vec3(.0042,.0040,.0032),0.); float top=max(c.r,max(c.g,c.b)); c=mix(c,vec3(top),smoothstep(2.5,14.,top)*.45); // the hottest light goes white
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=clamp(mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.16),0.,1.); c=pow(c,vec3(1./2.05));
   c+=(h(gl_FragCoord.xy+fract(t*.618)*91.)-.5)*.018; o=vec4(c,1.); }`;
 

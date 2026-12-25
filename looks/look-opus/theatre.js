@@ -175,7 +175,7 @@ function shot(f, a, c, at, { fx, fire, lights }) {
 }
 
 function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
-  const z = 0.85 + 0.45 * hash(f.n, 1), { x, y } = f, slow = (n) => 40 * (1 - Math.exp(-n / 40));
+  const z = 1 + 0.5 * hash(f.n, 1), { x, y } = f, slow = (n) => 40 * (1 - Math.exp(-n / 40));
   const cx = x + f.vx * slow(a) * 0.6, cy = y + f.vy * slow(a) * 0.6;
   if (a < 60) trail({ trails: out.trails }, f.side, x, y, f.h, f.past, 0.6 * (1 - a / 60));
   // The flash, and its light on everything near.
@@ -199,11 +199,11 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     smoke.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, r, r, g + b * 0.004, SMOKE, b / life, hash(f.n, 70 + i), 1, 1, 1, Math.min(1, b / 10) * (1 - b / life) ** 1.3 * 0.95);
   }
   if (a < 20) fx.add(x, y, 10 + 46 * z * ease(a / 20), 4 + 17 * z * ease(a / 20), 0.12, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 0.95 * (1 - a / 20) ** 1.4);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 22; i++) {
     const life = 18 + 44 * hash(f.n, 100 + i);
     if (a >= life) continue;
-    const g = hash(f.n, 120 + i) * TAU, v = (12 + 46 * hash(f.n, 140 + i) ** 2) * z, m = v * ease(a / life), k = 1 - a / life;
-    fx.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, 1 + 5 * k * k, 0.6, g, SPARK, 0, 0, 1, 0.3 + 0.35 * k, 0.05 + 0.25 * k * k, 4.5 * k * clamp(a / 8));
+    const g = hash(f.n, 120 + i) * TAU, v = (16 + 62 * hash(f.n, 140 + i) ** 2) * z, m = v * ease(a / life), k = 1 - a / life;
+    fx.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, 1 + 6 * k * k, 0.7, g, SPARK, 0, 0, 1, 0.3 + 0.35 * k, 0.05 + 0.25 * k * k, 7 * k * clamp(a / 7));
   }
   // The hull breaks in four. The pieces drift, turn and cool.
   for (let i = 0; i < 4; i++) {
