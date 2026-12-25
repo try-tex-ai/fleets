@@ -277,14 +277,17 @@ void main(){
 // a: x y half sizes, b: turn, kind, age, seed, c: colour, strength
 const FALL_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out vec2 q; flat out vec4 B,K; flat out vec2 at,sz; ${PLACE}
 void main(){ q=corner(); float s=sin(b.x),co=cos(b.x); vec2 g=q*a.zw; at=a.xy; sz=a.zw; B=b;K=c; gl_Position=place(a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y)); }`;
-const FALL_FS = `in vec2 q; flat in vec4 B,K; flat in vec2 at,sz; out vec4 o; uniform sampler2D tile;
-vec3 burn(float h){ return vec3(1.,.36,.07)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.72,.38)*pow(max(h,0.),4.)*2.2; }
-void main(){ float k=B.y, r=length(q), a=B.z;
+// Three shaders, so that none pays for what another does.
+const FALL_IN = `in vec2 q; flat in vec4 B,K; flat in vec2 at,sz; out vec4 o; uniform sampler2D tile;\n`;
+const SPARK_FS = `${FALL_IN}void main(){ float k=B.y, r=length(q);
   if(k<.5){ // a glare: a hard core with long thin arms
     float f=max(0.,1.-r); vec2 g=abs(q); float arms=exp(-g.y*46.)*pow(max(0.,1.-g.x),2.5)+exp(-g.x*60.)*pow(max(0.,1.-g.y*1.9),3.)*.6;
     o=vec4(K.rgb*K.a*(pow(f,5.)*.9+arms*1.5)+vec3(1.)*K.a*pow(f,22.)*3.,0.); }
-  else if(k<1.5){ float x=q.x*.5+.5; float f=max(0.,1.-q.y*q.y); o=vec4(K.rgb*K.a*f*f*x*x*(1.-smoothstep(.85,1.,x)),0.); } // a spark, head first
-  else if(k<2.5){ // fire: a ball that boils, tears open and goes out
+  else { float x=q.x*.5+.5; float f=max(0.,1.-q.y*q.y); o=vec4(K.rgb*K.a*f*f*x*x*(1.-smoothstep(.85,1.,x)),0.); } } // a spark, head first
+`;
+// Fire: a ball that boils, tears open and goes out.
+const BALL_FS = `${FALL_IN}vec3 burn(float h){ return vec3(1.,.36,.07)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.72,.38)*pow(max(h,0.),4.)*2.2; }
+void main(){ float r=length(q), a=B.z;
     if(r>1.) discard; vec2 s=vec2(fract(B.w*7.13),fract(B.w*3.71));
     vec2 w=texture(tile,q*.16+s+a*.03).rg-.5; vec3 n=texture(tile,q*(.24-.07*a)+s+w*.32-q*a*.05).rgb; float n2=texture(tile,q*.55+s.yx+w*.5).a;
     float body=1.-smoothstep(.25,1.,r+(n.b-.5)*.85+(n2-.4)*.22);
@@ -292,17 +295,19 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     float heat=body*hole*(1.-a*.70)*clamp(.06+1.4*n.b*(.45+n2*1.2),0.,1.); float cov=smoothstep(.02,.30,body*hole);
     vec3 c=burn(heat); c=mix(c,K.rgb*(heat*heat*2.),.22*smoothstep(.3,0.,a)*step(.5,K.r));
     vec3 soot=vec3(.040,.030,.028)*2.;
-    o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }
-  else if(k>3.5){ // what the rings leave behind: dust that goes round, lit from inside
-    if(r>1.) discard; float an=atan(q.y,q.x); vec2 p=vec2(an*.31831+B.w,r*.9-a*.45);
-    float n=texture(tile,p+r*.35).a*.8+texture(tile,p*vec2(3.,1.7)+.4).b*.8, thin=texture(tile,p*vec2(2.,4.5)).r;
+    o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }`;
+const RING_FS = `${FALL_IN}void main(){ float r=length(q), a=B.z;
+  if(B.y>3.5){ // what the rings leave behind: dust that goes round, lit from inside
+    if(r>1.||r<.12) discard; float an=atan(q.y,q.x); vec2 p=vec2(an*.31831+B.w,r*.9-a*.45);
+    vec4 n4=texture(tile,p*vec2(2.,4.5)); float n=texture(tile,p+r*.35).a*.8+n4.b*.8, thin=n4.r;
     float f=smoothstep(.45,1.15,n)*(.35+thin)*smoothstep(.12,.45,r)*smoothstep(1.,.72,r);
-    o=vec4(K.rgb*K.a*f,0.); }
-  else { // a ring of pressure, thin and broken
-    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/clamp(sz.x*.022*(1.+a),.7,1.9))+.10*pow(min(r/.93,1.),5.)*step(r,.93)*(1.-a);
+    o=vec4(K.rgb*K.a*f,0.);
+  } else { // a ring of pressure, thin and broken
+    if(r>1.||r<.72) discard;
+    float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/clamp(sz.x*.022*(1.+a),.7,1.9))+.10*1.25*(pow(min(r/.93,1.),5.)-.27)*step(r,.93)*(1.-a);
     vec2 wp=at+q*sz; float web=texture(tile,wp/150.).b*texture(tile,wp/47.+.3).r*3.2; tear*=mix(1.,web*web,min(1.,sz.x/110.));
-    o=vec4(K.rgb*w*g*tear*step(r,1.),0.); }
-}`;
+    o=vec4(K.rgb*w*g*tear*step(r,1.),0.);
+  } }`;
 
 // --- what is remembered from tick to tick: plain data, no screen ---
 
@@ -407,9 +412,9 @@ export function create(kit) {
   const { program, target, into, full, quads, blend } = kit;
   const P = {
     sky: program(FULL_VS, SKY_FS), back: program(FULL_VS, BACK_FS), height: program(FULL_VS, HEIGHT_FS), ground: program(FULL_VS, GROUND_FS),
-    planet: program(PLANET_VS, PLANET_FS), fall: program(FALL_VS, FALL_FS),
+    planet: program(PLANET_VS, PLANET_FS), spark: program(FALL_VS, SPARK_FS), ball: program(FALL_VS, BALL_FS), ring: program(FALL_VS, RING_FS),
   };
-  const planets = quads(3, 32), fire = quads(3, 80), sparks = quads(3, 900);
+  const planets = quads(3, 32), fire = quads(3, 80), sparks = quads(3, 900), rings = quads(3, 60);
   let sky = null, skyDot = 1, drawn = false; // the whole map's, larger than the screen
   let near = null, nearFor = ''; // a part of it as fine as the screen, only for fleets.look
   let ground = null;
@@ -423,7 +428,7 @@ export function create(kit) {
     if (frame.reduced) { // no flash: one slow ring, and its light comes and goes
       const k = clamp(a / 40) * (1 - a / SWEEP) ** 2, s = r * (1.2 + 5 * ease(a / SWEEP));
       lights.add(x, y, r * 6, 0, c[0] * k, c[1] * k, c[2] * k, 0);
-      sparks.add(x, y, s, s * 0.34, 0.12, RING, a / SWEEP, f.n % 7 / 7, ...pure, 1.5 * k);
+      rings.add(x, y, s, s * 0.34, 0.12, RING, a / SWEEP, f.n % 7 / 7, ...pure, 1.5 * k);
       return;
     }
     const b = a - PEAK, up = clamp(a / PEAK);
@@ -431,17 +436,17 @@ export function create(kit) {
     lights.add(x, y, r * 9, 0, pure[0] * 3.4 * k, pure[1] * 3.4 * k, pure[2] * 3.4 * k, 0);
     if (b < 0) {
       const s = r * (3.1 - 1.9 * up * up);
-      sparks.add(x, y, s, s * (0.34 + 0.6 * up), 0.12, RING, 0.6, f.n % 5 / 5, ...pure, 2.2 * up);
+      rings.add(x, y, s, s * (0.34 + 0.6 * up), 0.12, RING, 0.6, f.n % 5 / 5, ...pure, 2.2 * up);
     } else {
       if (b < 26) sparks.add(x, y, r * 4.6, r * 2.4, 0.12, GLARE, 0, 0, ...pure, 0.75 * (1 - b / 26) ** 2);
       for (const [lag, size, power, life, flat] of [[0, 8.5, 2.5, 135, 0.34], [8, 5.6, 1.2, 95, 0.34], [0, 3.0, 0.32, 24, 1]]) {
         const e = b - lag;
         if (e < 0 || e >= life) continue;
         const s = r * (1 + size * ease(e / life)), hot = 0.45 * Math.exp(-e / 7);
-        sparks.add(x, y, s, s * flat, 0.12, RING, e / life, f.n % 7 / 7 + lag, ...pure.map((v) => v + hot), power * clamp((e + 2) / 9) * (1 - e / life) ** 1.4);
+        rings.add(x, y, s, s * flat, 0.12, RING, e / life, f.n % 7 / 7 + lag, ...pure.map((v) => v + hot), power * clamp((e + 2) / 9) * (1 - e / life) ** 1.4);
       }
       const last = SWEEP - PEAK, s = r * (1.2 + 7.2 * ease(b / 150));
-      sparks.add(x, y, s, s * 0.34, 0.12, DUST, b / last, f.n % 11 / 11, ...pure, 0.24 * clamp(b / 45) * (1 - b / last) ** 1.6);
+      rings.add(x, y, s, s * 0.34, 0.12, DUST, b / last, f.n % 11 / 11, ...pure, 0.24 * clamp(b / 45) * (1 - b / last) ** 1.6);
     }
     for (let i = 0; i < 26 && b < 0; i++) { // drawn in
       const g = hash(f.n, 400 + i) * TAU, m = r * (1.1 + (1.2 + 2.6 * hash(f.n, 430 + i)) * (1 - up * up));
@@ -482,7 +487,7 @@ export function create(kit) {
     // drawn here too.
     stage(frame, memory) {
       const { state, t, view, lights } = frame;
-      planets.clear(); fire.clear(); sparks.clear();
+      planets.clear(); fire.clear(); sparks.clear(); rings.clear();
       for (const p of state.planets) {
         const who = WHO[p.owner], took = memory.taken[p.id], burns = memory.siege[p.id] ?? 0, since = took ? t - took.t : 999;
         const dread = burns * clamp(1 - p.strength / (p.maxStrength * 0.45));
@@ -492,7 +497,7 @@ export function create(kit) {
         if (burns > 0) lights.add(p.x, p.y, p.radius * 3, 0, 1.6 * burns, 0.6 * burns, 0.15 * burns, 0);
       }
       for (const f of memory.falls) falls(f, t - f.t, frame);
-      planets.send(); fire.send(); sparks.send();
+      planets.send(); fire.send(); sparks.send(); rings.send();
       if (!ground) {
         ground = target(WIDE, WIDE / 2 * KINDS, { hdr: false, count: 2, mips: true, repeat: true });
         const heights = target(ground.w, ground.h);
@@ -525,8 +530,7 @@ export function create(kit) {
     // Last of all, over the ships: a planet's fall.
     over({ view, tile }) {
       blend('over');
-      P.fall.use({ view, tile });
-      fire.draw(); sparks.draw();
+      for (const [how, list] of [[P.ball, fire], [P.ring, rings], [P.spark, sparks]]) { how.use({ view, tile }); list.draw(); }
     },
   };
 }
