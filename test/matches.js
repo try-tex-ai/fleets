@@ -6,11 +6,11 @@
 //
 // A job: seed, and for each side a level of the rival (default 'normal'), a
 // person from people.js ('careful', 'waiting', 'beginner') or a script from
-// SCRIPTS below ('idle', 'attentive'); maxTicks, to stop a match early and give it to the side ahead (more planets, then
-// ships), as the rules do when time runs out. A side on
-// 'easy' gets no shields and its slower build rate, as the game gives it
-// (matchRules in game/rival.js). Each match is played to the
-// end. Each game, in the order of the jobs:
+// SCRIPTS below ('idle', 'attentive'); maxTicks, to stop a match early and
+// give it to the side ahead (more planets, then ships), as the rules do when
+// time runs out. A side on 'easy' gets no shields and its slower build rate,
+// as the game gives it (matchRules in game/rival.js). Each match is played to
+// the end. Each game, in the order of the jobs:
 //   {state, result, msPerCall, orders: {blue, red}}
 // orders lists every order each side gave, with the tick it gave it.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
