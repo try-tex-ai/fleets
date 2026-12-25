@@ -179,6 +179,7 @@ function rehearsal() {
   const side = (i) => ['blue', 'red', 'neutral'][i % 3];
   planets.forEach((p, i) => { p.owner = side(i); p.strength = p.maxStrength * (i + 1) / 9; });
   for (const s of ['blue', 'red']) Object.assign(state.shields[s], { count: 1, recharge: state.shieldRecharge / 2 });
+  planets[3].size = 0.05; // so small that one ship makes it FULL
   planets[0].shield = { side: 'blue', until: 800 };
   planets[1].shield = { side: 'red', until: 100 };
   ships.forEach((s, i) => {

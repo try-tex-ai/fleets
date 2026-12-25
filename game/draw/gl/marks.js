@@ -39,7 +39,7 @@ export const click = (memory, x, y) => memory.fx.click(x, y);
 export function map(ctx, { state, t, view, screen, reduced }, memory, ui) {
   // Close to, a mark grows less than the map does, and leaves it in view.
   const k = (view[2] / W) ** 0.7, counts = count(state);
-  for (const p of state.planets) owner(ctx, p, t - (memory.taken[p.id] ?? -999));
+  for (const p of state.planets) owner(ctx, p, t - (memory.taken[p.id] ?? -999), k);
   if (screen !== 'play') return;
   memory.fx.drawUnder(ctx);
   drawShields(ctx, state, !reduced);
@@ -62,30 +62,30 @@ function count(state) {
 // Whose it is, by colour and by shape: blue two smooth rings, red one ring
 // of teeth, neutral a ring of dots. As much of it is bright as the planet has
 // strength left. After it changes hands the new one closes round it.
-function owner(ctx, p, since) {
+function owner(ctx, p, since, k) {
   const { x, y, radius: r } = p, top = -Math.PI / 2;
   const grown = Math.min(1, since / 60), part = Math.max(0, Math.min(1, p.strength / p.maxStrength));
   const ring = (end) => {
     ctx.beginPath();
     if (p.owner === 'blue') {
-      ctx.lineWidth = 2.4;
-      ctx.arc(x, y, r + 3.5, top, top + end * TAU);
+      ctx.lineWidth = 2.4 * k;
+      ctx.arc(x, y, r + 3.5 * k, top, top + end * TAU);
       ctx.stroke();
       ctx.beginPath();
-      ctx.lineWidth = 1.2;
-      ctx.arc(x, y, r + 7, top, top + end * TAU);
+      ctx.lineWidth = 1.2 * k;
+      ctx.arc(x, y, r + 7 * k, top, top + end * TAU);
       ctx.stroke();
     } else {
       const teeth = Math.floor(r * 0.42), step = TAU / teeth;
-      ctx.lineWidth = 2.4;
-      ctx.arc(x, y, r + 3, top, top + end * TAU);
+      ctx.lineWidth = 2.4 * k;
+      ctx.arc(x, y, r + 3 * k, top, top + end * TAU);
       ctx.stroke();
       ctx.beginPath();
       for (let i = 0; i < teeth && (i + 0.5) / teeth <= end; i++) {
         const a = top + (i + 0.5) * step, spot = (b, q) => [x + Math.cos(b) * q, y + Math.sin(b) * q];
-        ctx.moveTo(...spot(a - step * 0.27, r + 3));
-        ctx.lineTo(...spot(a, r + 11));
-        ctx.lineTo(...spot(a + step * 0.27, r + 3));
+        ctx.moveTo(...spot(a - step * 0.27, r + 3 * k));
+        ctx.lineTo(...spot(a, r + 11 * k));
+        ctx.lineTo(...spot(a + step * 0.27, r + 3 * k));
       }
       ctx.fill();
     }
@@ -97,9 +97,9 @@ function owner(ctx, p, since) {
     ctx.globalAlpha = 0.8;
     ctx.beginPath();
     for (let i = 0; i < dots; i++) {
-      const a = (i / dots) * TAU, cx = x + Math.cos(a) * (r + 4), cy = y + Math.sin(a) * (r + 4);
-      ctx.moveTo(cx + 1.2, cy);
-      ctx.arc(cx, cy, 1.2, 0, TAU);
+      const a = (i / dots) * TAU, cx = x + Math.cos(a) * (r + 4 * k), cy = y + Math.sin(a) * (r + 4 * k);
+      ctx.moveTo(cx + 1.2 * k, cy);
+      ctx.arc(cx, cy, 1.2 * k, 0, TAU);
     }
     ctx.fill();
   } else {
