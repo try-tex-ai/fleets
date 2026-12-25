@@ -107,8 +107,8 @@ export function stage(th, state, out) {
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
       const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
       const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
-      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, 3.2);
-      fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.75);
+      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, 1.5);
+      fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.38);
     }
     // A badly hurt ship leaks fire.
     if (hurt > 0.45) for (let i = 0; i < 3; i++) {
@@ -180,10 +180,10 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
   // The flash, and its light on everything near.
   if (a < 13) {
     const k = (1 - a / 13) ** 2;
-    fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 2.6 * k);
+    fx.add(x, y, 46 * z, 46 * z, 0.12, GLARE, 0, 0, c[0] * 0.5 + 0.5, c[1] * 0.5 + 0.42, c[2] * 0.5 + 0.28, 1.5 * k);
   }
   const l = a < 4 ? 1.2 : Math.exp(-(a - 4) / 15) * (0.85 + 0.3 * hash(f.n, t));
-  if (a < 75) { lights.add(cx, cy, 105 * z, 0, 7 * l, 3.7 * l, 1.5 * l, 0); lights.add(cx, cy, 60 * z, 0, c[0] * 2 * l, c[1] * 2 * l, c[2] * 2 * l, 0); }
+  if (a < 75) { lights.add(cx, cy, 100 * z, 0, 3.4 * l, 1.6 * l, 0.6 * l, 0); lights.add(cx, cy, 55 * z, 0, c[0] * l, c[1] * l, c[2] * l, 0); }
   // Fire in four bursts, the first the largest.
   for (let i = 0; i < 5; i++) {
     const b = a - [0, 3, 6, 11, 17][i], life = [40, 34, 32, 30, 26][i];
@@ -218,7 +218,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
 function taken(f, a, c, { fx, fire, lights }, waves) {
   const { x, y, r } = f;
   const k = Math.exp(-a / 26), w = c.map((v) => v * 0.6 + 0.4);
-  lights.add(x, y, r * 9, 0, w[0] * 11 * k, w[1] * 11 * k, w[2] * 11 * k, 0);
+  lights.add(x, y, r * 9, 0, w[0] * 5 * k, w[1] * 5 * k, w[2] * 5 * k, 0);
   if (a < 34) fx.add(x, y, r * 5.5, r * 3.2, 0, GLARE, 0, 0, ...w, 3.2 * (1 - a / 34) ** 2);
   for (const [lag, size, power, life] of [[0, 6.4, 3.2, 85], [9, 4.6, 1.8, 80], [22, 3.4, 1.2, 80]]) {
     const b = a - lag;

@@ -70,7 +70,7 @@ void main(){
   float grit=.8+.4*vn(p*1.3);
   vec3 ringc=mix(vec3(.10,.17,.23),vec3(.26,.10,.09),side)+vec3(.55,.33,.17)*exp(-abs(fs.x)/300.)*.7;
   float ring=band*groove*grit;
-  col=mix(col,col*.35,band*.55)+ringc*ring*.20;
+  col=mix(col,col*.35,band*.45)+ringc*ring*.085;
   dust=max(dust*.8,ring*.55);
   // The giant below: night, storms, and a burning edge of air.
   vec2 g=p-C; float r=length(g); float up=r-R;
@@ -88,13 +88,13 @@ void main(){
     dust=.10+.25*storm*wisps;
   }
   vec3 air=mix(mix(vec3(.10,.42,.95),vec3(.95,.24,.16),smoothstep(260.,1020.,p.x)),vec3(1.,.66,.34),near);
-  col+=air*(exp(-max(up,0.)/5.)*step(0.,up)+exp(up/3.5)*step(up,0.))*(.16+1.5*near);
+  col+=air*(exp(-max(up,0.)/5.)*step(0.,up)+exp(min(up,0.)/3.5)*step(up,0.))*(.16+1.5*near);
   col+=air*exp(-max(up,0.)/34.)*step(0.,up)*(.05+.30*near);
   // The sun, half risen. Rays go up through the dust.
   float ang=atan(fs.x,-fs.y); float above=smoothstep(-3.,2.,up);
   float rays=pow(vn(vec2(ang*9.,2.)),2.)*.8+pow(vn(vec2(ang*31.,7.)),3.)*.7;
   float disc=smoothstep(12.,10.5,length(p-vec2(640.,492.)));
-  col+=above*vec3(1.,.72,.40)*(rays*exp(-ds/120.)*.42+.30*exp(-ds/46.)+.075*exp(-ds/190.));
+  col+=above*vec3(1.,.72,.40)*(rays*exp(-ds/95.)*.20+.30*exp(-ds/34.)+.030*exp(-ds/150.));
   col+=above*disc*vec3(16.,11.5,7.);
   col+=vec3(1.,.68,.38)*nearer*exp(-abs(up)/2.2)*2.2;
   o=vec4(col,clamp(dust,0.,1.)); }`;
@@ -105,8 +105,8 @@ void main(){ vec4 s=texture(sky,uv); vec3 l=texture(light,uv).rgb;
   vec2 p=view.xy+vec2(uv.x,1.-uv.y)*view.zw;
   float a=texture(tile,p/430.+vec2(t*.00006,-t*.00003)).b, b=texture(tile,p/170.+vec2(-t*.00011,t*.00005)).r;
   float haze=smoothstep(.35,.8,a)*(.4+b);
-  float flash=0.; 
-  o=vec4(s.rgb*(.82+.36*haze)+l*(.012+s.a*.30+haze*.13+l*.010),1.); }`;
+  l=l/(1.+l*.22);
+  o=vec4(s.rgb*(.82+.36*haze)+l*(.010+s.a*.20+haze*.10),1.); }`;
 
 const PLACE = `uniform vec4 view; vec4 place(vec2 p){ vec2 q=(p-view.xy)/view.zw; return vec4(q.x*2.-1.,1.-q.y*2.,0.,1.); }
 vec2 corner(){ return vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; }`;
@@ -173,7 +173,7 @@ void main(){
     col+=sunc*gloss*pow(max(0.,dot(reflect(-ls,n),vec3(0,0,1))),26.)*.7*(1.-cl);
     col+=glowc*glow*(.16+night*1.5)*(1.-cl*.7);
     vec2 lp=(P+n.xy*R*.35-view.xy)/view.zw; vec3 ll=texture(light,vec2(lp.x,1.-lp.y)).rgb;
-    col+=alb*ll*(.25+.75*r)*1.1;
+    ll/=1.+ll*.45; col+=alb*ll*(.12+.88*r*r)*.9;
     // Siege: the ground burns where shots land.
     float burn=smoothstep(.62-.22*D.x,.80,fbm3(m*5.+vec3(0.,t*.006,0.))); col+=vec3(2.6,.75,.14)*burn*D.x;
     // Air, in the owner's colour.
@@ -207,7 +207,7 @@ export const TRAIL_FS = `in float s; in vec4 col; out vec4 o; void main(){ float
 // c: pivot, heat, fade
 export const SHIP_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 out vec2 h; flat out vec4 B,D; flat out vec3 lit; flat out vec2 ld; flat out vec2 sn; flat out vec4 rolls; flat out vec2 at; uniform sampler2D light; ${PLACE}
-vec3 L(vec2 p){ vec2 q=(p-view.xy)/view.zw; return textureLod(light,vec2(q.x,1.-q.y),0.).rgb; }
+vec3 L(vec2 p){ vec2 q=(p-view.xy)/view.zw; vec3 l=textureLod(light,vec2(q.x,1.-q.y),0.).rgb; return l/(1.+l*.3); }
 void main(){ vec2 k=corner(); h=k*vec2(${HULL_BOX[0]}.,${HULL_BOX[1]}); if(b.w>-.5) h=c.xy+k*9.;
   float s=sin(a.z),co=cos(a.z); vec2 g=h-c.xy; vec2 p=a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y); sn=vec2(s,co); B=b;D=c; at=a.xy;
   vec3 up=L(a.xy-vec2(0,11)),dn=L(a.xy+vec2(0,11)),le=L(a.xy-vec2(11,0)),ri=L(a.xy+vec2(11,0)); lit=(up+dn+le+ri)*.25;
@@ -230,16 +230,16 @@ void main(){
   float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
   vec3 plate,trim,fire;
   if(B.y<.5){ plate=vec3(.70,.82,.92); trim=vec3(.02,.27,.86); fire=vec3(.25,.75,1.); }
-  else if(B.y<1.5){ plate=vec3(.56,.085,.065); trim=vec3(.115,.075,.085); fire=vec3(1.,.30,.10); }
+  else if(B.y<1.5){ plate=vec3(.50,.050,.045); trim=vec3(.10,.070,.085); fire=vec3(1.,.30,.10); }
   else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
   vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
   vec3 ls=normalize(vec3(normalize(SUN-at),.55)); float nl=max(dot(n,ls),0.);
-  vec3 sunc=vec3(2.5,1.95,1.4), sky=B.y<.5?vec3(.15,.23,.34):vec3(.26,.20,.22);
+  vec3 sunc=vec3(2.3,1.75,1.2), sky=B.y<.5?vec3(.15,.23,.34):vec3(.26,.20,.22);
   vec3 half1=normalize(ls+vec3(0,0,1)); float sp=pow(max(dot(n,half1),0.),30.);
   vec3 ll=normalize(vec3(clamp(ld,-2.,2.),.55)); float bl=max(dot(n,ll),0.);
   vec3 col=alb*(sunc*nl+sky*(.35+.65*n.z)*1.25+lit*(bl*1.5+.12))*mix(.25,1.,ao)+(sunc*sp*.35+lit*pow(bl,12.)*.25)*metal*ao;
   float rim=pow(1.-n.z,3.); col+=(B.y<.5?vec3(.05,.22,.5):B.y<1.5?vec3(.55,.09,.05):vec3(.05))*rim*.55;
-  col+=fire*glow*glow*4.2*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
+  col+=(fire*1.9+.25)*glow*glow*(B.w>-.5?D.z*.5:1.)*(B.y>1.5?.3:1.);
   if(B.z>0.) { float sc=smoothstep(.62-.25*B.z,.72,texture(tile,h*.045+at.x*0.+B.w*.1).g); col*=1.-.8*sc*B.z; col+=vec3(3.,.8,.12)*sc*smoothstep(.55,.75,texture(tile,h*.09+vec2(t*.004,0.)).r)*B.z; }
   col+=vec3(5.,1.5,.25)*(edge*edge*D.z*1.4+D.z*D.z*.08)*step(-.5,B.w);
   float k=1.; if(B.w>-.5) k=D.w;
@@ -300,4 +300,4 @@ export const TEXT_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4
 void main(){ q=corner(); B=b;K=c; sz=a.zw; gl_Position=place(a.xy+q*a.zw); }`;
 export const TEXT_FS = `in vec2 q; flat in vec4 B,K; flat in vec2 sz; out vec4 o; uniform sampler2D glyphs; uniform float dot1;
 void main(){ if(B.x<-.5){ vec2 d=abs(q)*sz-sz+sz.y; float r=length(max(d,0.))-sz.y; float a=smoothstep(dot1*.7,-dot1*.7,r)*K.a; o=vec4(K.rgb*a,a); return; }
-  vec2 g=texture(glyphs,vec2((B.x+q.x*.5+.5)/20.,q.y*.5+.5),-.5).rg; float in1=smoothstep(.3,.7,g.r), ed=smoothstep(.05,.8,g.g)*.82; float a=max(in1,ed); o=vec4(K.rgb*in1,a)*K.a; }`;
+  vec2 g=texture(glyphs,vec2((B.x+q.x*.5+.5)/10.,q.y*.5+.5),-.5).rg; float in1=smoothstep(.3,.7,g.r), ed=smoothstep(.05,.8,g.g)*.82; float a=max(in1,ed); o=vec4(K.rgb*in1,a)*K.a; }`;
