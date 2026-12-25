@@ -234,27 +234,43 @@ function orbit(c, p) {
     c.arc(0, 0, r + 11, a, a + TAU / parts * .53);
     c.stroke();
   }
-  if (p.strength < p.maxStrength) {
-    c.strokeStyle = `rgba(${rgb},.88)`;
-    c.lineWidth = 2.15;
-    c.beginPath();
-    c.arc(0, 0, r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.strength / p.maxStrength));
-    c.stroke();
-  }
   c.restore();
 }
 
-function planet(c, p, image) {
+function strength(c, p) {
+  if (p.strength >= p.maxStrength) return;
+  c.strokeStyle = `rgba(${colors[p.owner].rgb},.88)`;
+  c.lineWidth = 2.15;
+  c.beginPath();
+  c.arc(p.x, p.y, p.radius + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.strength / p.maxStrength));
+  c.stroke();
+}
+
+function planetArt(p) {
+  const extent = Math.ceil(p.radius * 2);
+  const c = surface(extent * 6, extent * 6);
+  c.scale(3, 3);
+  c.translate(extent, extent);
+  const ringed = p.id === 8 || p.id === 2 || p.id === 6;
+  if (ringed) rings(c, p, false);
+  c.drawImage(globe(p.id), -p.radius, -p.radius, 2 * p.radius, 2 * p.radius);
+  if (ringed) rings(c, p, true);
+  return { image: c.canvas, extent };
+}
+
+function planet(c, p, { image, extent }, halo) {
   const r = p.radius;
-  const { rgb } = colors[p.owner];
-  glow(c, p.x - r * .23, p.y - r * .21, r * 2.1, rgb, .21);
+  c.globalAlpha = .36;
+  c.drawImage(halo, p.x - r * 2.33, p.y - r * 2.31, r * 4.2, r * 4.2);
+  c.globalAlpha = 1;
   orbit(c, p);
-  c.save();
-  c.translate(p.x, p.y);
-  if (p.id === 8 || p.id === 2 || p.id === 6) rings(c, p, false);
-  c.drawImage(image, -r, -r, 2 * r, 2 * r);
-  if (p.id === 8 || p.id === 2 || p.id === 6) rings(c, p, true);
-  c.restore();
+  c.drawImage(image, p.x - extent, p.y - extent, extent * 2, extent * 2);
+}
+
+function haloArt(rgb) {
+  const c = surface(144, 144);
+  glow(c, 72, 72, 72, rgb, .59);
+  return c.canvas;
 }
 function rings(c, p, near) {
   c.save();
@@ -303,7 +319,7 @@ function drawNumber(c, number, x, y) {
 
 function label(c, p, count, side = p.owner, offset = 0) {
   const { light, rgb } = colors[side];
-  const x = p.x + offset, y = p.y - p.radius - 19;
+  const x = p.x + offset, y = p.y - p.radius - 15;
   if (p.shield && side === p.owner) {
     c.lineWidth = 2.3;
     c.strokeStyle = light;
@@ -326,6 +342,33 @@ function label(c, p, count, side = p.owner, offset = 0) {
     c.fill();
   }
   drawNumber(c, count, x + 7, y);
+}
+
+function tally(c, side, x, ships, planets, image) {
+  const { rgb, light } = colors[side];
+  const top = 21;
+  c.beginPath();
+  c.roundRect(x, top, 150, 38, side === 'blue' ? 19 : 4);
+  c.fillStyle = 'rgba(6,9,19,.89)';
+  c.fill();
+  c.strokeStyle = `rgba(${rgb},.58)`;
+  c.lineWidth = 1;
+  c.stroke();
+  c.drawImage(image, x + 9, top + 11, 30, 16.25);
+  drawNumber(c, ships, x + 64, top + 19);
+
+  c.strokeStyle = `rgba(${rgb},.52)`;
+  c.beginPath();
+  c.moveTo(x + 93, top + 6);
+  c.lineTo(x + 93, top + 32);
+  c.stroke();
+  c.fillStyle = light;
+  disc(c, x + 108, top + 19, 6.2);
+  c.fill();
+  c.fillStyle = colors[side].shade;
+  disc(c, x + 110, top + 17, 4.6);
+  c.fill();
+  drawNumber(c, planets, x + 130, top + 19);
 }
 
 function fire(c, e, age, planets) {
@@ -423,7 +466,10 @@ function fire(c, e, age, planets) {
 export function makeRenderer(canvas, planets) {
   const c = canvas.getContext('2d', { alpha: false });
   const background = sky();
-  const globes = planets.map(p => globe(p.id));
+  const backdrop = surface(1, 1);
+  let backdropKey;
+  const globes = planets.map(planetArt);
+  const halos = Object.fromEntries(Object.entries(colors).map(([side, color]) => [side, haloArt(color.rgb)]));
   const plumes = Object.fromEntries(Object.keys(colors).map(side => [side, plume(side)]));
   const hulls = Object.fromEntries(Object.keys(colors).map(side => [side, hull(side)]));
   return (state, [left, top, width], effects) => {
@@ -435,12 +481,26 @@ export function makeRenderer(canvas, planets) {
       canvas.height = h;
     }
     const scale = w / width, sy = h / (width * 9 / 16);
+    const key = [w, h, left, top, width, ...state.planets.map(p => p.owner)].join('/');
+    if (key !== backdropKey) {
+      if (backdrop.canvas.width !== w || backdrop.canvas.height !== h) {
+        backdrop.canvas.width = w;
+        backdrop.canvas.height = h;
+      }
+      backdrop.setTransform(scale, 0, 0, sy, -left * scale, -top * sy);
+      backdrop.drawImage(background, 0, 0);
+      for (const p of state.planets) planet(backdrop, p, globes[p.id], halos[p.owner]);
+      backdropKey = key;
+    }
+    c.resetTransform();
+    c.drawImage(backdrop.canvas, 0, 0);
     c.setTransform(scale, 0, 0, sy, -left * scale, -top * sy);
-    c.drawImage(background, 0, 0);
-    for (const p of state.planets) planet(c, p, globes[p.id]);
+    for (const p of state.planets) strength(c, p);
 
+    const totals = { blue: 0, red: 0, neutral: 0 };
     const counts = state.planets.map(() => ({ blue: 0, red: 0, neutral: 0 }));
     for (const s of state.ships) {
+      totals[s.side]++;
       if (s.planet !== null) counts[s.planet][s.side]++;
       if (s.hidden || s.x < left - 55 || s.x > left + width + 55
           || s.y < top - 55 || s.y > top + width * 9 / 16 + 55) continue;
@@ -452,14 +512,24 @@ export function makeRenderer(canvas, planets) {
       c.restore();
     }
 
-    c.globalCompositeOperation = 'lighter';
-    for (const e of effects) fire(c, e, state.tick - e.tick, state.planets);
-    c.globalCompositeOperation = 'source-over';
+    for (const e of effects) {
+      const p = e.type === 'captured' ? state.planets[e.planet] : e;
+      const margin = e.type === 'captured' ? 165 : 75;
+      if (p.x < left - margin || p.x > left + width + margin
+          || p.y < top - margin || p.y > top + width * 9 / 16 + margin) continue;
+      fire(c, e, state.tick - e.tick, state.planets);
+    }
     for (const p of state.planets) {
       const count = counts[p.id];
       const attackers = Object.keys(count).filter(side => side !== p.owner && count[side] > 0);
       label(c, p, count[p.owner]);
       for (const [i, side] of attackers.entries()) label(c, p, count[side], side, 65 + i * 65);
+    }
+    if (width === 1280 && left === 0 && top === 0) {
+      const owned = { blue: 0, red: 0, neutral: 0 };
+      for (const p of state.planets) owned[p.owner]++;
+      tally(c, 'blue', 22, totals.blue, owned.blue, hulls.blue);
+      tally(c, 'red', 1108, totals.red, owned.red, hulls.red);
     }
   };
 }

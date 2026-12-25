@@ -21,7 +21,8 @@ const cues = {
 const requested = query.get('scene');
 const name = Object.hasOwn(cues, requested) ? requested : 'chain';
 const [targetTick, defaultSeed, interval = 15, closeup] = cues[name];
-const seed = Number(query.get('seed') ?? defaultSeed);
+const seedParam = Number(query.get('seed') ?? defaultSeed);
+const seed = Number.isSafeInteger(seedParam) ? seedParam : defaultSeed;
 const manual = query.get('step') === '1';
 const fullMap = [0, 0, 1280];
 let camera = manual ? fullMap : closeup ?? fullMap;
@@ -62,20 +63,22 @@ window.fleets = {
 window.addEventListener('resize', draw);
 
 if (!manual) {
+  const initialState = structuredClone(state);
+  const initialEffects = effects.slice();
   let origin;
   let last = -1;
   function animate(now) {
     origin ??= now;
-    const phase = Math.floor((now - origin) * .06) % duration;
-    if (phase !== last) {
-      if (phase < last) {
-        state = startScene(name, seed);
+    const elapsed = Math.floor((now - origin) * .06);
+    if (elapsed !== last) {
+      if (Math.floor(elapsed / duration) > Math.floor(Math.max(0, last) / duration)) {
+        state = structuredClone(initialState);
         effects.length = 0;
-        simulate(start);
+        effects.push(...initialEffects);
       }
-      simulate(start + phase - state.tick);
+      simulate(start + elapsed % duration - state.tick);
       draw();
-      last = phase;
+      last = elapsed;
     }
     requestAnimationFrame(animate);
   }
