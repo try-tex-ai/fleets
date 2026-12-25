@@ -259,7 +259,7 @@ void main() {
     float prongs = sdCapsule(q, vec2(-1.5, 2.0), vec2(10.7, 1.35), 0.68);
     wings = min(sdTriangle(q, vec2(-9.0, 1.25), vec2(-3.1, 6.0), vec2(1.8, 1.9)),
                 sdTriangle(q, vec2(-9.0, 1.25), vec2(-6.8, 4.9), vec2(-3.1, 6.0)));
-    pods = sdRoundBox(q - vec2(-8.1, 2.35), vec2(2.5, 1.05), 0.55);
+    pods = sdRoundBox(q - vec2(-8.5, 2.35), vec2(3.0, 1.05), 0.55);
     hull = min(min(body, prongs), min(wings, pods));
   } else {
     body = sdRoundBox(p - vec2(-0.8, 0.0), vec2(8.5, 1.75), 1.15);
@@ -434,9 +434,9 @@ void main() {
     float waveRadius = 0.05 + (1.0 - pow(1.0 - t, 2.0)) * 1.12;
     float wave = exp(-abs(r - waveRadius) * 45.0) * (1.0 - t);
     float second = exp(-abs(r - waveRadius * 0.72) * 75.0) * (1.0 - t) * 0.5;
-    float flash = exp(-r * r * 13.0) * (1.0 - smoothstep(0.0, 0.18, t));
+    float flash = exp(-r * r * 20.0) * (1.0 - smoothstep(0.0, 0.15, t));
     float rays = pow(abs(cos(angle * 8.0 + seed)), 65.0) * exp(-abs(r - waveRadius * 0.65) * 8.0) * (1.0 - t);
-    colour = faction * (wave * 1.35 + second + rays * 0.55) + vec3(1.0, 0.78, 0.40) * flash * 2.0;
+    colour = faction * (wave * 1.35 + second + rays * 0.55) + vec3(1.0, 0.78, 0.40) * flash * 1.15;
     alpha = 0.0;
   }
   if (r > 1.0 || (colour.r + colour.g + colour.b + alpha) < 0.003) discard;

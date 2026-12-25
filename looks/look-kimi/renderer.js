@@ -227,6 +227,7 @@ export class Renderer {
     ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
     const scale = 1280 / this.view[2];
+    const countScale = Math.min(1.35, scale) / scale;
     ctx.translate(-this.view[0] * scale, -this.view[1] * scale);
     ctx.scale(scale, scale);
     const counts = state.planets.map(() => ({ blue: 0, red: 0, neutral: 0 }));
@@ -246,7 +247,7 @@ export class Renderer {
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       for (const line of lines) {
-        glyphText(ctx, line.value, planet.x, planet.y + line.y, 26, line.colour);
+        glyphText(ctx, line.value, planet.x, planet.y + line.y * countScale, 26 * countScale, line.colour);
       }
       if (planet.owner !== 'neutral') {
         const capacity = 15 * planet.size;

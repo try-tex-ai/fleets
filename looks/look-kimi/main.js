@@ -6,7 +6,7 @@ const params = new URLSearchParams(location.search);
 const sceneName = params.get('scene') || 'wide-battle';
 if (!SCENES[sceneName]) throw new Error(`Unknown scene: ${sceneName}`);
 const parsedSeed = Number.parseInt(params.get('seed') || '', 10);
-const seed = Number.isSafeInteger(parsedSeed) ? parsedSeed : 16;
+const seed = Number.isSafeInteger(parsedSeed) ? parsedSeed : 1;
 const scene = SCENES[sceneName];
 const listed = await (await fetch('../../scenes.json')).json();
 const moment = listed.find((entry) => entry.name === sceneName);
@@ -77,17 +77,28 @@ if (!stepMode) {
   window.fleets.tick = state.tick;
   let previous = null;
   let accumulator = 0;
+  let overSince = null;
   const frame = (now) => {
     if (previous !== null) accumulator += Math.min(0.1, (now - previous) / 1000);
     previous = now;
-    while (accumulator >= TICK) {
-      if (state.tick >= lastTick || state.over) {
+    if (state.over) {
+      overSince ??= now;
+      accumulator = 0;
+      if (now - overSince > 2000) {
         reset(firstTick);
-        accumulator = 0;
-        break;
+        overSince = null;
       }
-      tickOnce();
-      accumulator -= TICK;
+    } else {
+      overSince = null;
+      while (accumulator >= TICK) {
+        if (state.tick >= lastTick) {
+          reset(firstTick);
+          accumulator = 0;
+          break;
+        }
+        tickOnce();
+        accumulator -= TICK;
+      }
     }
     window.fleets.tick = state.tick;
     draw();
