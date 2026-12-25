@@ -191,7 +191,7 @@ function plate(ctx, side, x, y, w, h) {
 // --- on the map ---
 
 export function map(ctx, frame, memory, ui) {
-  const { state, t, view, screen, reduced } = frame, { planets } = state;
+  const { state, t, view, screen, reduced, over = 0 } = frame, { planets } = state;
   // Close to, a mark grows less than the map does, and leaves it in view.
   const k = (view[2] / W) ** 0.7;
   const drag = screen === 'play' ? ui.drag : null, aiming = drag !== null && !drag.hold;
@@ -206,13 +206,17 @@ export function map(ctx, frame, memory, ui) {
       .map((side) => [side, Math.max(58 * k, ctx.measureText(counts[side][p.id]).width + (side === 'red' ? 34 : 28) * k)]);
     rows[p.id] = countsAt(p, planets, sides[p.id].reduce((sum, s) => sum + s[1], COUNT.gap * k * (sides[p.id].length - 1)), k);
   }
-  fading(ctx, state, memory.fx, t, reduced);
+  fading(ctx, state, memory, t, reduced, k);
   shields(ctx, state, reduced, k);
   if (drag?.hold) hold(ctx, planets[drag.hold.planet], drag.hold, k);
   if (aiming) aim(ctx, state, drag, t, reduced);
   for (const p of planets) {
     building(ctx, p, counts, state.buildRate?.[p.owner] ?? 1, k);
-    badges(ctx, sides[p.id], rows[p.id], counts, p.id, k);
+    // After the last blow the counts go out, before the zoom takes them under
+    // the corners' words.
+    ctx.globalAlpha = 1 - clamp(over / 18);
+    if (over < 18) badges(ctx, sides[p.id], rows[p.id], counts, p.id, k);
+    ctx.globalAlpha = 1;
   }
   if (aiming) sending(ctx, state, drag, rows, sends(state, drag, counts.blue));
 }
@@ -368,6 +372,22 @@ export function shieldPath(ctx, side, x, y, apothem, part = 1) {
     ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
   }
   if (part >= 1) ctx.closePath();
+}
+
+// What is left of a shield, `f` of the way from broken to gone: pieces of its
+// edges with gaps between them, that shrink, turn and drift outwards.
+function splinters(ctx, side, x, y, apothem, f, seed) {
+  const n = side === 'red' ? 4 : 6, each = 12 / n, v = apothem / Math.cos(Math.PI / n);
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const edge = Math.floor(i / each), a = (edge / n) * TAU, b = ((edge + 1) / n) * TAU, chance = hash(i, seed);
+    const at = ((i % each) + 0.5) / each, out = 1 + (0.04 + 0.16 * chance) * f;
+    const cx = x + (Math.cos(a) * (1 - at) + Math.cos(b) * at) * v * out, cy = y + (Math.sin(a) * (1 - at) + Math.sin(b) * at) * v * out;
+    const turn = (a + b) / 2 + Math.PI / 2 + (chance - 0.5) * 1.6 * f;
+    const half = (v * Math.sin(Math.PI / n) / each) * (0.45 + 0.25 * chance) * (1 - 0.6 * f);
+    ctx.moveTo(cx - Math.cos(turn) * half, cy - Math.sin(turn) * half);
+    ctx.lineTo(cx + Math.cos(turn) * half, cy + Math.sin(turn) * half);
+  }
 }
 
 // Every shield that is up. What is bright of it is the time it has left.
@@ -548,10 +568,10 @@ function sending(ctx, state, drag, rows, n) {
 }
 
 // What just happened, going out.
-function fading(ctx, state, list, t, reduced) {
+function fading(ctx, state, { fx, taken }, t, reduced, k) {
   ctx.save();
   ctx.lineJoin = 'round';
-  for (const e of list) {
+  for (const e of fx) {
     const f = (t - e.born) / LIFE[e.type], p = state.planets[e.planet];
     if (f < 0 || f >= 1) continue;
     ctx.globalAlpha = 1 - f;
@@ -573,8 +593,14 @@ function fading(ctx, state, list, t, reduced) {
       ctx.arc(e.x, e.y, reduced ? 24 : 10 + 24 * ease(f), 0, TAU);
       ctx.stroke();
     } else if (e.type === 'shieldEnd') {
-      ctx.lineWidth = 6 * (1 - f) + 1;
-      shieldPath(ctx, e.side, p.x, p.y, p.radius + SHIELD + (reduced ? 3 : 3 + 24 * ease(f)));
+      // It breaks, and never closes again: whole and growing, it looked like a
+      // new one. Lost with its planet, only pale splinters are left of it: the
+      // one owner's colour there is the new owner's.
+      const lost = taken[e.planet] >= e.born;
+      ctx.globalAlpha *= lost ? 0.65 : 0.9;
+      if (lost) ctx.strokeStyle = INK;
+      ctx.lineWidth = (lost ? 2.8 : 4) * k;
+      splinters(ctx, e.side, p.x, p.y, p.radius + SHIELD + 3 * k, reduced ? 0.3 : ease(f), p.id);
       ctx.stroke();
     } else if (!reduced) {
       // Taken: the new owner's ring goes out from it.
@@ -641,7 +667,6 @@ function corners(ctx, state) {
       const filling = i === store.count && store.recharge > 0 ? 1 - store.recharge / state.shieldRecharge : 0;
       shieldIcon(ctx, side, x + dir * (30 + i * 41), 74, 14, i < store.count ? 1 : filling);
     }
-    text(ctx, 'shields', x + dir * (18 + store.max * 41), 75, { size: 28, colour: COLOUR[side], align: dir > 0 ? 'left' : 'right' });
   }
 }
 
