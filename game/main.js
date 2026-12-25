@@ -47,6 +47,10 @@ const ending = createEnding();
 const ui = { screen: 'waiting', level: 'normal', pressed: null, drag: null, over: 0 };
 let state;
 let pending = [];
+// When the first picture with something to press on it was drawn, in the time
+// that events carry. Making the picture holds the page up, so a tap from
+// before may only arrive after it.
+let shown = Infinity;
 
 function newMatch(seed) {
   state = sceneName ? startScene(sceneName, seed) : createMatch({ seed, ...matchRules({ [RIVAL]: ui.level }) });
@@ -86,6 +90,7 @@ const drag = attachDrag(canvas, {
     if (stepMode) return;
     picture.touched();
     picture.fingers.add(e.pointerId);
+    if (e.timeStamp < shown) return; // it was meant for no button: none was there yet
     if (ui.screen !== 'play') {
       const at = picture.toScreen(e.clientX, e.clientY);
       ui.pressed = buttonAt(ui.screen, at.x, at.y);
@@ -181,6 +186,7 @@ if (stepMode) {
       acc -= TICK;
     }
     draw(ms);
+    if (shown === Infinity) shown = performance.now();
     requestAnimationFrame(frame);
   };
   // Making the picture holds the page up for a moment, so say so first.
