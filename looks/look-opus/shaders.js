@@ -259,7 +259,7 @@ void main(){
 export const FX_VS = `layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out vec2 q; flat out vec4 B,K; flat out vec2 at,sz; ${PLACE}
 void main(){ q=corner(); float s=sin(b.x),co=cos(b.x); vec2 g=q*a.zw; at=a.xy; sz=a.zw; B=b;K=c; gl_Position=place(a.xy+vec2(co*g.x-s*g.y,s*g.x+co*g.y)); }`;
 export const FX_FS = `in vec2 q; flat in vec4 B,K; flat in vec2 at,sz; out vec4 o; uniform sampler2D tile,light; uniform vec4 view; uniform float dot1; ${SUNP}
-vec3 burn(float h){ return vec3(1.,.42,.10)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.72,.38)*pow(max(h,0.),4.)*2.2; }
+vec3 burn(float h){ return vec3(1.,.36,.07)*smoothstep(.1,.5,h)*h*1.9+vec3(1.,.13,.02)*smoothstep(0.,.18,h)*(1.-h)*.75+vec3(1.,.72,.38)*pow(max(h,0.),4.)*2.2; }
 void main(){ float k=B.y, r=length(q), a=B.z;
   if(k<.5){ float f=max(0.,1.-r); o=vec4(K.rgb*K.a*(f*f*f*.8+pow(f,12.)*2.5),0.); }                       // a glow
   else if(k<1.5){ float x=q.x*.5+.5; float f=max(0.,1.-q.y*q.y); o=vec4(K.rgb*K.a*f*f*x*x*(1.-smoothstep(.85,1.,x)),0.); }  // a spark, head first
@@ -268,15 +268,15 @@ void main(){ float k=B.y, r=length(q), a=B.z;
     vec2 w=texture(tile,q*.16+s+a*.03).rg-.5; vec3 n=texture(tile,q*(.24-.07*a)+s+w*.32-q*a*.05).rgb; float n2=texture(tile,q*.55+s.yx+w*.5).a;
     float body=1.-smoothstep(.25,1.,r+(n.b-.5)*.85+(n2-.4)*.22);
     float hole=smoothstep(a*1.25-.38,a*1.25+.1,n.r*.75+n2*.3+(1.-r)*.10); 
-    float heat=body*hole*(1.-a*.70)*clamp(.18+1.35*n.b*(.55+n2),0.,1.); float cov=smoothstep(.02,.30,body*hole);
+    float heat=body*hole*(1.-a*.70)*clamp(.06+1.4*n.b*(.45+n2*1.2),0.,1.); float cov=smoothstep(.02,.30,body*hole);
     vec3 c=burn(heat); c=mix(c,K.rgb*(heat*heat*2.),.22*smoothstep(.3,0.,a)*step(.5,K.r));
     vec2 u=(at-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; vec3 soot=vec3(.040,.030,.028)*(1.+l*2./(1.+l*.6));
     o=vec4((c*K.a+soot*(1.-heat))*cov,cov*(.35+.5*a)); }
   else if(k<3.5){ // smoke, lit by the sun and by what burns near it
     if(r>1.) discard; vec2 s=vec2(fract(B.w*5.31),fract(B.w*9.17)); vec2 w=texture(tile,q*.14+s-a*.04).rg-.5; vec2 e=normalize(SUN-at)*.10; float c0=cos(B.x),s0=sin(B.x); e=vec2(c0*e.x+s0*e.y,-s0*e.x+c0*e.y);
     float n=texture(tile,q*.2+s+w*.3).b, m=texture(tile,(q+e)*.2+s+w*.3).b;
-    float den=smoothstep(.30,.72,n*(1.25-.35*a)-r*.32)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; l/=1.+l*.8;
-    o=vec4((vec3(.050,.046,.052)+vec3(.60,.42,.27)*clamp((n-m)*2.6+.10,0.,1.)+l*.16)*K.rgb*den,den*.72); }
+    float den=smoothstep(.28,.66,n*(1.5-.45*a)-r*.30)*smoothstep(1.,.45,r)*K.a; vec2 u=(at+q*sz*.6-view.xy)/view.zw; vec3 l=texture(light,vec2(u.x,1.-u.y)).rgb; l/=1.+l*.8;
+    o=vec4((vec3(.050,.046,.052)+vec3(.85,.56,.34)*clamp((n-m)*2.6+.10,0.,1.)+l*.16)*K.rgb*den,den*.72); }
   else if(k<4.5){ // a ring of pressure, thin and broken
     float w=K.a, an=atan(q.y,q.x); float tear=smoothstep(.30,.68,texture(tile,vec2(an*.318+B.w,B.w)).r)*1.5; float e=(r-.93)*sz.x; float g=exp(-abs(e)/clamp(sz.x*.022*(1.+a),.7,1.9))+.10*pow(min(r/.93,1.),5.)*step(r,.93)*(1.-a);
     vec2 wp=at+q*sz; float web=texture(tile,wp/150.).b*texture(tile,wp/47.+.3).r*3.2; tear*=mix(1.,web*web,min(1.,sz.x/110.));

@@ -25,7 +25,7 @@ export function digits(gl) {
   STROKES.forEach((d, i) => {
     g.setTransform(k, 0, 0, k, (i * CELL.w + CELL.pad) * k, 14 * k);
     const p = new Path2D(d);
-    g.strokeStyle = '#0f0'; g.lineWidth = 17.5; g.stroke(p);
+    g.strokeStyle = '#0f0'; g.lineWidth = 16; g.stroke(p);
     g.strokeStyle = '#f00'; g.lineWidth = 9.5; g.stroke(p);
   });
   const t = gl.createTexture();

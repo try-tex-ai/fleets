@@ -108,7 +108,7 @@ export function stage(th, state, out) {
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
       const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
       const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
-      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0] * 0.86 + 0.14, c[1] * 0.86 + 0.14, c[2] * 0.86 + 0.14, 1.5);
+      fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0], c[1] * 0.92 + 0.04, c[2] * 0.96 + 0.02, side ? 1.15 : 1.5);
       fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.38);
     }
     // A badly hurt ship leaks fire.
@@ -126,7 +126,7 @@ export function stage(th, state, out) {
     if (f.k === 'shot') shot(f, a, c, at, out);
     else if (f.k === 'built') {
       const s = at.get(f.ship);
-      if (s) fx.add(s.x, s.y, 10 + a * 0.5, 10 + a * 0.5, 0, RING, a / 40, f.n % 9, ...c, 1.3 * (1 - a / 40));
+      if (s) fx.add(s.x, s.y, 10 + a * 0.5, 10 + a * 0.5, 0, RING, a / 40, f.n % 9, ...c, 0.7 * (1 - a / 40));
     } else if (f.k === 'died') died(f, a, c, out, t, waves);
     else if (f.k === 'taken') taken(f, a, c, out, waves);
   }
@@ -198,7 +198,7 @@ function died(f, a, c, { fx, fire, smoke, ships, lights, ...out }, t, waves) {
     const g = hash(f.n, 60 + i) * TAU, m = 4 + b * 0.09, r = (9 + 12 * ease(b / life)) * z;
     smoke.add(cx + Math.cos(g) * m, cy + Math.sin(g) * m, r, r, g + b * 0.004, SMOKE, b / life, hash(f.n, 70 + i), 1, 1, 1, Math.min(1, b / 10) * (1 - b / life) ** 1.3 * 0.95);
   }
-  if (a < 20) fx.add(x, y, 10 + 46 * z * ease(a / 20), 4 + 17 * z * ease(a / 20), 0.12, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 1.5 * (1 - a / 20) ** 1.4);
+  if (a < 20) fx.add(x, y, 10 + 46 * z * ease(a / 20), 4 + 17 * z * ease(a / 20), 0.12, RING, a / 20, hash(f.n, 3), c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.25, c[2] * 0.7 + 0.15, 0.95 * (1 - a / 20) ** 1.4);
   for (let i = 0; i < 16; i++) {
     const life = 18 + 44 * hash(f.n, 100 + i);
     if (a >= life) continue;
