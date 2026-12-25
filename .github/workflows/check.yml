@@ -57,7 +57,9 @@ jobs:
   pictures:
     name: ${{ github.event_name == 'push' && 'pictures on main' || 'pictures' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # WebGL drawn by the processor is slow: twelve scenes, main's and this
+    # change's, then seven of them in motion.
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -80,7 +82,7 @@ jobs:
         # It is here, not in a file of its own, so that no agent can change
         # or break it. It serves <checkout>/game, opens each scene of
         # <checkout>/scenes.json in step mode (CHECKS.md) and saves
-        # <out>/<scene>.png. With no game or no scenes it saves nothing and
+        # <out>/<scene>.jpg. With no game or no scenes it saves nothing and
         # succeeds. A scene that throws, or is not ready in time, fails the
         # run after the others are taken. It has no dependencies: Node's own
         # WebSocket speaks to Chrome.
@@ -220,8 +222,8 @@ jobs:
               await run('document.fonts.ready.then(() => true)');
               await run(`Promise.resolve(window.fleets.advance(${ticks})).then(() => true)`);
               if (errors.length) throw new Error(errors[0]);
-              const { data } = await cmd('Page.captureScreenshot', { format: 'png' });
-              writeFileSync(join(out, `${name}.png`), Buffer.from(data, 'base64'));
+              const { data } = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+              writeFileSync(join(out, `${name}.jpg`), Buffer.from(data, 'base64'));
             } finally {
               await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
             }
@@ -258,23 +260,28 @@ jobs:
         run: node "$RUNNER_TEMP/pictures.mjs" after pictures/after
       - name: The scenes in motion
         # eyes/see.mjs is main's, so a change cannot alter what looks at it.
-        # Its sum is here, where no agent can change it, so a merged change
-        # cannot either: a person changes both. Only this change's scenes can
-        # fail.
+        # The sums it may have are here, where no agent can change them, so a
+        # merged change cannot either: a person changes both. A new sum goes
+        # below the one main has, or the pull request that brings it would fail.
+        # Only this change's scenes can fail.
         env:
-          EYES: a7a0f753ad9b472a569068fe1821bd500895f3a9228517a0fb2c781900b09ef8
+          EYES: |
+            a7a0f753ad9b472a569068fe1821bd500895f3a9228517a0fb2c781900b09ef8
+            1bcdfa601a6f459855815aad1fe0e98706588ded598226f1f97bfb114020836c
         run: |
           eyes=before/.github/eyes/see.mjs
           [ -f "$eyes" ] && [ -f after/scenes.json ] || { echo "No eyes on main, or no scenes, yet."; exit 0; }
-          echo "$EYES  $eyes" | sha256sum --check --quiet || { echo "::error::.github/eyes/see.mjs is not the one a person put there."; exit 1; }
+          sha256sum "$eyes" | cut -d" " -f1 | grep -qxF "$EYES" || { echo "::error::.github/eyes/see.mjs is not the one a person put there."; exit 1; }
+          # The first eyes on main know no --jpeg: their sheets are not posted.
+          jpeg=; ! grep -q -- --jpeg "$eyes" || jpeg=--jpeg
           look() {
             [ -f "$1/scenes.json" ] || return 0
             bad=0
-            node "$eyes" --from "$1" --out "$RUNNER_TEMP/motion/$1" || bad=1
+            node "$eyes" --from "$1" --out "$RUNNER_TEMP/motion/$1" $jpeg || bad=1
             mkdir -p "pictures/$1"
-            for f in "$RUNNER_TEMP/motion/$1"/*-strip.png "$RUNNER_TEMP/motion/$1"/*-phone.png; do
-              name=$(basename "$f" .png)
-              [ ! -f "$f" ] || cp "$f" "pictures/$1/${name##*-}-${name%-*}.png"
+            for f in "$RUNNER_TEMP/motion/$1"/*-strip.jpg "$RUNNER_TEMP/motion/$1"/*-phone.jpg; do
+              name=$(basename "$f" .jpg)
+              [ ! -f "$f" ] || cp "$f" "pictures/$1/${name##*-}-${name%-*}.jpg"
             done
             return "$bad"
           }

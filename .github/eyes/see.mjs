@@ -10,9 +10,12 @@
 //   battle.mp4          with --clip: every frame, for people (needs ffmpeg)
 //   report.json         how long frames took, and what they asked of the GPU
 //
+// With --jpeg the two sheets are .jpg, a tenth of the size, as GitHub's check
+// posts them. Judge from the .png ones.
+//
 //   node see.mjs [scene ...] [--from CHECKOUT] [--out FOLDER] [--page game/index.html]
 //                [--at TICK] [--every TICKS] [--look X,Y,WIDTH]
-//                [--clip] [--clip-size 1280x720] [--no-phone] [--no-times]
+//                [--clip] [--clip-size 1280x720] [--jpeg] [--no-phone] [--no-times]
 //                [--reduced] [--query NAME=VALUE]
 //
 // --at, --every and --look play the scene from another moment, faster or
@@ -57,14 +60,14 @@ const WIDTH = 1280, HEIGHT = 720;
 const PHONE = { width: 844, height: 390 }, PHONE_DOTS = 3;
 const MAX_FRAMES = 18, MAX_TICKS = 100_000;
 const READY_MS = Number(process.env.READY_MS || 15_000);
-const SCENE_MS = Number(process.env.SCENE_MS || 90_000);
+const SCENE_MS = Number(process.env.SCENE_MS || 180_000);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
 };
 
 function options(argv) {
-  const o = { scenes: [], motion: {}, at: null, touch: false, query: '', reduced: false, from: '.', out: null, page: 'game/index.html', clip: false, clipSize: [WIDTH, HEIGHT], phone: true, times: true };
+  const o = { scenes: [], motion: {}, at: null, touch: false, query: '', reduced: false, from: '.', out: null, page: 'game/index.html', clip: false, jpeg: false, clipSize: [WIDTH, HEIGHT], phone: true, times: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => argv[++i] ?? fail(`${a} needs a value`);
@@ -78,6 +81,7 @@ function options(argv) {
     else if (a === '--touch') o.touch = true;
     else if (a === '--reduced') o.reduced = true;
     else if (a === '--clip') o.clip = true;
+    else if (a === '--jpeg') o.jpeg = true;
     else if (a === '--clip-size') {
       o.clipSize = value().split('x').map(Number);
       if (o.clipSize.length !== 2 || o.clipSize.some((n) => !(n >= 64 && n <= 3840 && n % 2 === 0))) fail('--clip-size is WIDTHxHEIGHT, both even');
@@ -141,54 +145,53 @@ async function serve(from) {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
-// Chrome, spoken to over its own WebSocket, so nothing is installed.
+// Chrome, spoken to over a pipe, so nothing is installed. Not over its
+// WebSocket: Node drops a message there that is over 4 MB, and one sheet of a
+// rich scene is more than that.
 async function browser({ reduced = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'eyes-'));
   const chrome = spawn(findChrome(), [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
+    '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
     '--no-default-browser-check', '--disable-background-networking', '--hide-scrollbars', '--mute-audio',
     // Without these two a page gets no WebGL at all on a machine with no graphics card.
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    ...(process.env.CHROME_FLAGS?.split(' ') ?? []),
+    ...(process.env.CHROME_FLAGS?.split(' ').filter(Boolean) ?? []),
     '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-dev-shm-usage',
     // An agent's sandbox, itself the wall, lets Chrome make none of its own.
     ...(process.env.EYES_NO_SANDBOX === '1' || !process.env.CI ? ['--no-sandbox'] : []),
     'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const address = await new Promise((done, no) => {
-    let said = '';
-    const late = setTimeout(() => no(new Error(`the browser did not start: ${said}`)), 30_000);
-    chrome.on('error', no);
-    chrome.on('exit', (code) => no(new Error(`the browser stopped (${code}): ${said}`)));
-    chrome.stderr.on('data', (d) => {
-      if (said.length < 20_000) said += d;
-      const m = said.match(/DevTools listening on (ws:\S+)/);
-      if (m) { clearTimeout(late); done(m[1]); }
-    });
-  });
-  const socket = new WebSocket(address);
-  await new Promise((done, no) => { socket.onopen = done; socket.onerror = () => no(new Error('the browser refused the connection')); });
-  let last = 0;
+  ], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  const [, , , asks, answers] = chrome.stdio;
+  let last = 0, said = '', gone = null;
   const waiting = new Map(), listeners = new Map();
-  socket.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (!m.id) return listeners.get(m.sessionId)?.(m);
-    const w = waiting.get(m.id);
-    waiting.delete(m.id);
-    if (m.error) w?.no(new Error(m.error.message)); else w?.done(m.result);
-  };
-  let gone = null;
-  chrome.removeAllListeners('exit');
-  chrome.on('exit', (code, signal) => {
-    gone = new Error(`the browser stopped (${code ?? signal})`);
+  const ended = (why) => {
+    gone ??= new Error(`the browser stopped (${why}): ${said.slice(-2000)}`);
     for (const { no } of waiting.values()) no(gone);
     waiting.clear();
+  };
+  chrome.on('error', (e) => ended(e.message));
+  chrome.on('exit', (code, signal) => ended(code ?? signal));
+  chrome.stderr.on('data', (d) => { said = (said + d).slice(-20_000); });
+  asks.on('error', () => {});
+  // Each message ends with a zero byte, and may come in many pieces.
+  let pieces = [];
+  answers.on('data', (d) => {
+    for (let end; (end = d.indexOf(0)) !== -1; d = d.subarray(end + 1)) {
+      const m = JSON.parse(Buffer.concat([...pieces, d.subarray(0, end)]).toString());
+      pieces = [];
+      if (!m.id) { listeners.get(m.sessionId)?.(m); continue; }
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error) w?.no(new Error(m.error.message)); else w?.done(m.result);
+    }
+    if (d.length) pieces.push(d);
   });
   const send = (method, params = {}, sessionId) => new Promise((done, no) => {
     if (gone) return no(gone);
     waiting.set(++last, { done, no });
-    socket.send(JSON.stringify({ id: last, method, params, sessionId }));
+    asks.write(`${JSON.stringify({ id: last, method, params, sessionId })}\0`);
   });
+  await within(30_000, 'the browser did not start', send('Browser.getVersion')).catch((e) => { chrome.kill('SIGKILL'); throw e; });
 
   // A page of its own, with nothing kept from another.
   async function page(url, { width, height, scale }, before) {
@@ -295,7 +298,7 @@ const TIMES = (frames) => `(() => {
 })()`;
 
 // One sheet of pictures, made by the browser itself.
-const SHEET = (cells, columns, width, height) => `(async () => {
+const SHEET = (cells, columns, width, height, jpeg = false) => `(async () => {
   const cells = ${JSON.stringify(cells)}, cols = ${columns}, w = ${width}, h = ${height}, gap = 4;
   const c = document.createElement('canvas');
   c.width = cols * (w + gap) - gap; c.height = Math.ceil(cells.length / cols) * (h + gap) - gap;
@@ -315,7 +318,7 @@ const SHEET = (cells, columns, width, height) => `(async () => {
     g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(x, y + h - 22, g.measureText(label).width + 12, 22);
     g.fillStyle = '#fff'; g.fillText(label, x + 6, y + h - 6);
   }));
-  return c.toDataURL('image/png').split(',')[1];
+  return c.toDataURL('${jpeg ? 'image/jpeg' : 'image/png'}', 0.88).split(',')[1];
 })()`;
 
 // Opens a scene on the part of the map it looks at. Returns the page, and
@@ -352,7 +355,7 @@ async function see(chrome, origin, o, scene) {
         cells.push({ png, label: `${i + 1}   ${seconds(ticks + i * every)}` });
       }
       const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-      try { save(join(o.out, `${name}-strip.png`), await sheet.run(SHEET(cells, 3, 512, 288))); } finally { await sheet.close(); }
+      try { save(join(o.out, `${name}-strip.${o.jpeg ? 'jpg' : 'png'}`), await sheet.run(SHEET(cells, 3, 512, 288, o.jpeg))); } finally { await sheet.close(); }
     } finally { await page.close(); }
   })());
 
@@ -388,7 +391,7 @@ async function see(chrome, origin, o, scene) {
       { png: hand[i], label: 'as small as in the hand', real: true },
     ]);
     const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-    try { save(join(o.out, `${name}-phone.png`), await sheet.run(SHEET(cells, 3, 640, 360))); } finally { await sheet.close(); }
+    try { save(join(o.out, `${name}-phone.${o.jpeg ? 'jpg' : 'png'}`), await sheet.run(SHEET(cells, 3, 640, 360, o.jpeg))); } finally { await sheet.close(); }
   })());
 
   // Three moments as a phone shows them, the whole screen.
@@ -404,7 +407,7 @@ async function see(chrome, origin, o, scene) {
         cells.push({ png: await page.shot(), label: seconds(at) });
       }
       const sheet = await chrome.page(null, { width: 64, height: 64, scale: 1 });
-      try { save(join(o.out, `${name}-phone.png`), await sheet.run(SHEET(cells, 1, PHONE.width, PHONE.height))); } finally { await sheet.close(); }
+      try { save(join(o.out, `${name}-phone.${o.jpeg ? 'jpg' : 'png'}`), await sheet.run(SHEET(cells, 1, PHONE.width, PHONE.height, o.jpeg))); } finally { await sheet.close(); }
     } finally { await page.close(); }
   })());
   await settle(jobs);
@@ -561,7 +564,7 @@ async function main() {
     const r = report[name];
     if (r?.error) continue;
     console.log(`\n${name}`);
-    for (const kind of ['strip.png', 'phone.png']) if (existsSync(join(o.out, `${name}-${kind}`))) console.log(`  ${resolve(o.out, `${name}-${kind}`)}`);
+    for (const kind of ['strip.png', 'phone.png', 'strip.jpg', 'phone.jpg']) if (existsSync(join(o.out, `${name}-${kind}`))) console.log(`  ${resolve(o.out, `${name}-${kind}`)}`);
     console.log(`  ${resolve(o.out, name)}/01.png ...  one moment each, 1280x720`);
     if (o.clip) console.log(`  ${resolve(o.out, `${name}.mp4`)}`);
     if (r) console.log(`  ${r.drawn_with.join(' and ')}: a frame ${r.frame_ms} ms (slowest ${r.slow_frame_ms}), of which script ${r.script_ms}; ${r.draw_calls} draw calls, ${r.vertices} vertices, ${r.uploaded_kb} KB sent. No graphics card: compare, do not judge.`);

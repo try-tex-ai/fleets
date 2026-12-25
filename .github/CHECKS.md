@@ -46,7 +46,7 @@ path. Open the paths with your image tool: Read in Claude Code,
   an empty screen.
 - `.github/look.sh main` gets main's own. Look at them before a release.
 
-- `strip-<scene>.png` is 12 moments of a scene, and `phone-<scene>.png` is 3
+- `strip-<scene>.jpg` is 12 moments of a scene, and `phone-<scene>.jpg` is 3
   of them at a phone's size.
 
 These are for the reviewer and for people. While you work, watch it yourself
@@ -63,6 +63,9 @@ node .github/eyes/see.mjs --out /tmp/look                    # every scene with 
 node .github/eyes/see.mjs chain --every 3 --look 480,180,320 --out /tmp/look
 node .github/eyes/see.mjs --touch --out /tmp/look            # a finger plays: tap, hold, drag
 ```
+
+A scene drawn with WebGL takes 15 to 40 seconds in a sandbox, so give the
+command ten minutes, not the usual two, when it plays more than two.
 
 It prints the paths of a sheet of 12 moments, 3 moments at a phone's size, and
 how long a frame took. `--no-phone --no-times` is the quick way. In an agent's
@@ -94,7 +97,7 @@ with main's, never with a phone.
   "look": [x, y, width] }` takes 12 moments, 12 ticks apart, from `ticks` on.
   `look` is a part of the map, for a close-up. A game with a camera has
   `window.fleets.look(x, y, width)`, which fills the canvas with that part from
-  the next draw on. With `"sizes": true` too, and a `look` at most 320 wide, `phone-<scene>.png` shows that
+  the next draw on. With `"sizes": true` too, and a `look` at most 320 wide, the phone view shows that
   part three ways: close, dot for dot as a phone draws it, and as small as it
   is in the hand.
 

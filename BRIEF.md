@@ -177,17 +177,19 @@ force: ships you want a closer look at, explosions, zooms and amazing planets.
 Push that as far as it goes. The game plays as it does now. What changes is
 that someone who sees ten seconds of it over a shoulder asks what it is.
 
-It goes in two steps:
+Three agents each drew the same battle, and the player picked one: `look-opus`,
+on the branch `look/look-opus`. "The look that was picked", below, says what is
+strong in it and what it lacks. The build goes in three steps, and the player
+says when the next one starts:
 
-1. **A contest for the look.** Three agents each draw the same battle, alone,
-   in `looks/<name>/` on a branch `look/<name>`. Those branches are never
-   merged. The player watches the three and picks one.
-2. **The build.** It starts when the player has picked, and "The look that was
-   picked", below, names it. Until then nobody changes `game/` for this round,
-   and `captain` gives out no work for it.
+1. **Into the game.** The picked look becomes the game's own drawing, with
+   everything a player needs that it does not draw yet.
+2. **Finished.** Its parts are taken as far as they go, at the same time.
+3. **Released,** once the player has tried it on a phone held sideways.
 
-What follows holds for both, except where it speaks of the start screen, a
-drag or the simpler look, which only the build has.
+**Where it is drawn.** `game/draw/gl/` draws the ships in this look, in
+`battle.js`. How a ship is drawn in its own file in `game/ships/` is for the
+simple look. Under "How the code is laid out", all else holds.
 
 **The match does not change.** Rules, rival, levels, one kind of ship: all
 stay. The same seed and orders give the same match, and every test of rounds 1
@@ -201,11 +203,18 @@ to 3 still passes as it is written.
 - A drag and the camera never fight. While a match is on, the map stays where
   it is under a finger. Big zooms are for the start, for the end, and for
   moments when no finger is down, and a touch ends one at once.
-- It is smooth on an ordinary phone. It lowers its own detail when frames come
-  late, and falls back to the simpler look of round 3 where WebGL2 is missing
-  or fails. `?look=simple` asks for that look, whose ships stay as they were.
+- It is smooth on an ordinary phone, held sideways. That is about 2100 by 1180
+  dots on a recent one. The battle is drawn with at most 1600 by 900 of them,
+  and the words and marks over it with every dot the screen has. When frames
+  keep coming late the battle drops to 1280 by 720, then to 960 by 540, and
+  stays there for the match. In step mode it never drops, and `?dots=full`
+  lifts the limit, for filming. It falls back to the simpler look of round 3
+  where WebGL2 is missing or fails. `?look=simple` asks for that look, whose
+  ships stay as they were.
 - For someone whose system asks for less motion there is no shake, no flash
   and no zoom.
+- When the last planet falls, it is seen to fall. The end screen waits about two
+  seconds, or for a tap.
 - Nothing is loaded, compiled or drawn for the first time during a match.
   Every shader, texture and buffer is made, and used once, before the start
   screen takes a tap.
@@ -250,8 +259,7 @@ match's ticks, so a scene still draws the same picture every time.
 
 ### How it is scored
 
-The player judges the contest. In the build, an art director gives each of
-these 1 to 5, from the strips. 3 is a good browser game; 5 is a picture people send to a friend.
+An art director gives each of these 1 to 5, from the strips. 3 is a good browser game; 5 is a picture people send to a friend.
 
 1. **Stop and look.** Would one still from this scene make a stranger ask what
    it is?
@@ -273,11 +281,42 @@ reach, not how.
 
 ### The look that was picked
 
-Not yet. A person writes it here after the contest: the branch, and what the
-player liked and did not like about it.
+`looks/look-opus/` on the branch `look/look-opus`, at `b8357a36`. The player
+chose it from films of the three. The notes here are from those who looked at
+it closely since.
 
-Not in round 4: sound, a second kind of ship, more maps, or anything that
-changes who wins.
+**Keep these.** They are why it is worth looking at:
+
+- the sun rising over the huge planet under the battle, and its light raking
+  every hull;
+- the hulls themselves, blue's twin engines against red's single one;
+- the tilted rings of a planet's fall, torn through the dust;
+- a sky that goes from cold on blue's side to warm on red's.
+
+**It lacks these.** A player needs them, and they have to win against all that
+light:
+
+- the drag: rings round the planets it sends from, lines to the finger, the
+  number that will fly;
+- shields: the mark round a planet and its time running out, the hold that
+  raises one, and the three in each top corner with the next one filling;
+- build marks under each planet: one, two or three, how fast, and FULL;
+- planets and ships counted in the top corners, in words, and the start and
+  end screens.
+
+**It does these badly:**
+
+- A count covers most of a small planet. Two counts in a fight touch each
+  other, and explosions wash them out. `look/look-sonnet` hangs each count on
+  a badge at its planet's edge, which reads better. Take the idea, not the
+  code.
+- Blue ships that circle a planet melt into one pale ring.
+- On a browser that has never shown it, one frame of `wide-battle` takes about
+  a quarter of a second, near 1:38 in the match, and never again. Something is
+  used there for the first time.
+
+Not in round 4: sound, a second kind of ship, more maps, a pause button, a
+slower speed, or anything that changes who wins.
 
 ## What good looks like
 
