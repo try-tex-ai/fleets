@@ -476,7 +476,8 @@ export function createRenderer(canvas, { calm = false } = {}) {
       const attacked = state.ships.some((s) => s.planet === p.id && s.side !== p.owner);
       gl.uniform1f(P.u.uStrength, attacked ? strength : 1);
       // the burns stay on a new owner's world and heal with its strength
-      gl.uniform1f(P.u.uDamage, Math.max(0, 1 - strength) * (attacked || tick - (world?.captured ?? -1e9) < 900 ? 1 : 0.6));
+      const healed = Math.min(1, (tick - (world?.captured ?? -1e9)) / 200);
+      gl.uniform1f(P.u.uDamage, Math.max(0, 1 - strength) * (attacked ? 1 : 1 - 0.72 * healed));
       gl.uniform3f(P.u.uOwner, ...TEAM[p.owner]);
       gl.uniform3f(P.u.uFire, ...(p.owner === 'blue' ? [0.12, 0.8, 2.2] : [2.6, 0.55, 0.08]));
       gl.uniform3f(P.u.uOld, ...TEAM[old]);
