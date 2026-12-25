@@ -101,3 +101,44 @@ test('the ring round a planet that sends is clear of its ships, and of its shiel
     assert.ok(rim({ radius, shield: { side: 'blue', until: 1 } }) - half >= corner, `radius ${radius}`);
   }
 });
+
+// The colours and the words the marks on the map are drawn with.
+function used(state, memory, over = 0) {
+  const seen = new Set();
+  const ctx = new Proxy({}, {
+    get: (to, name) => to[name] ?? (name === 'measureText' ? (words) => ({ width: 25 * String(words).length })
+      : name === 'createRadialGradient' ? () => ({ addColorStop() {} })
+        : (words) => { if (name === 'fillText') seen.add(words); else if (name === 'stroke') seen.add(to.strokeStyle); }),
+    set: (to, name, value) => { to[name] = value; return true; },
+  });
+  map(ctx, { state, t: memory.t, over, view: [0, 0, WIDTH, HEIGHT], screen: 'play', close: false, reduced: false }, memory, { drag: null });
+  return seen;
+}
+
+test("a shield lost with its planet leaves nothing in the old owner's colour", () => {
+  for (const [from, to] of [['blue', 'red'], ['red', 'blue']]) {
+    const state = createMatch({ seed: 1 });
+    state.ships = [];
+    for (const p of state.planets) p.owner = from;
+    const memory = remember(state, 1), old = [...used(state, memory)];
+    for (const p of state.planets) p.owner = to;
+    const clean = used(state, memory), gone = old.filter((c) => !clean.has(c));
+    assert.ok(gone.length > 0);
+    const end = { type: 'shieldEnd', planet: 3, side: from };
+    follow(memory, state, [end], 2); // run out: it breaks in its own colour
+    assert.ok(gone.some((c) => used(state, memory).has(c)));
+    follow(memory, state, [{ type: 'captured', planet: 3, from, to }, end], 3);
+    for (let t = 3; t < 40; t++) {
+      if (t > 3) follow(memory, state, [], t);
+      const now = used(state, memory);
+      assert.ok(!gone.some((c) => now.has(c)), `${from} to ${to}, tick ${t}`);
+    }
+  }
+});
+
+test('the counts are out before the zoom after the last blow brings them to the corners', () => {
+  const state = createMatch({ seed: 1 }), memory = remember(state, 1);
+  const count = state.ships.filter((s) => s.planet === 0).length;
+  assert.ok(used(state, memory).has(count));
+  assert.ok(!used(state, memory, 20).has(count));
+});
