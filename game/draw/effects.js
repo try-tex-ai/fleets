@@ -10,7 +10,8 @@ const LIFE = { shot: 7, died: 26, captured: 70, launch: 30, click: 12, shieldEnd
 const MAX = 800;
 const TAU = Math.PI * 2;
 
-export function createEffects() {
+// reduced(): whether less motion is asked for, so that nothing flashes white.
+export function createEffects({ reduced = () => false } = {}) {
   let list = [];
   let now = 0;
   return {
@@ -61,7 +62,7 @@ export function createEffects() {
           ctx.setLineDash([]);
         } else if (e.type === 'captured') {
           // The planet flashes white, then a ring of the new owner's colour spreads.
-          if (age < 16) {
+          if (age < 16 && !reduced()) {
             ctx.fillStyle = '#ffffff';
             ctx.globalAlpha = 0.8 * (1 - age / 16);
             ctx.beginPath();
@@ -96,7 +97,7 @@ export function createEffects() {
           ctx.lineTo(e.tx, e.ty);
           ctx.stroke();
         } else if (e.type === 'died') {
-          if (age < 5) {
+          if (age < 5 && !reduced()) {
             ctx.fillStyle = '#fff6d8';
             ctx.globalAlpha = 1 - age / 5;
             ctx.beginPath();

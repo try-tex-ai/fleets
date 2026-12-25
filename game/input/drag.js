@@ -10,7 +10,7 @@
 // does nothing. If the side has no shield in hand, or the planet already
 // has one, the ring does not fill (hold.blocked) and nothing is sent.
 //
-//   attachDrag(canvas, {toWorld, state(), side, onSend(order), onPress(x, y, planet), enabled(), now?()})
+//   attachDrag(canvas, {toWorld, state(), side, onSend(order), onPress(x, y, planet, event), enabled(), now?()})
 //   -> {drag, update()}: call update() every frame, so a
 //      hold still fires when the pointer does not move.
 //   drag: null, or {sources: [planetIds], target: planetId|null, x, y,
@@ -97,10 +97,13 @@ export function attachDrag(canvas, { toWorld, state, side, onSend, onPress, enab
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    const { x, y } = toWorld(e.clientX, e.clientY);
+    // The planet is the one under the finger as the map is drawn now. onPress
+    // may end a zoom, and from then on the finger is somewhere else on the map.
+    let { x, y } = toWorld(e.clientX, e.clientY);
     const p = planetAt(state(), x, y);
-    onPress(x, y, p);
+    onPress(x, y, p, e);
     if (!enabled() || pointer !== null) return;
+    ({ x, y } = toWorld(e.clientX, e.clientY));
     if (p && p.owner === side) {
       pointer = e.pointerId;
       canvas.setPointerCapture?.(e.pointerId);

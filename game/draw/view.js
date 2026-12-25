@@ -1,9 +1,10 @@
-// Draws one frame of the match on a 1280x720 canvas, scaled to fit.
+// The simple look: draws one frame of the match in 2D, on a 1280x720 canvas
+// scaled to fit. picture.js says when. gl/marks.js uses drawAim and drawHud too.
 //
 //   const view = createView(canvas);
 //   view.resize();                 // after the window changes size
-//   view.draw(state, fx, ui);      // ui: see main.js
-//   view.toWorld(clientX, clientY) -> {x, y} in map pixels
+//   view.draw(state, fx, ui, part);  // ui: see main.js. part: [x, y, width]
+//                                    // of the map to fill it with, or null
 
 import { WIDTH, HEIGHT } from '../rules/index.js';
 import { COLOUR, INK, SPACE, FONT } from './colours.js';
@@ -30,11 +31,6 @@ export function createView(canvas) {
     }
   }
 
-  function toWorld(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((clientX - rect.left) / rect.width) * WIDTH, y: ((clientY - rect.top) / rect.height) * HEIGHT };
-  }
-
   function count(state) {
     const n = state.planets.length;
     for (const side of ['blue', 'red', 'neutral']) {
@@ -45,8 +41,11 @@ export function createView(canvas) {
     for (const s of state.ships) if (s.planet !== null) counts[s.side][s.planet]++;
   }
 
-  function draw(state, fx, ui) {
-    ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+  function draw(state, fx, ui, part = null) {
+    if (part) {
+      const [x, y, width] = part, k = canvas.width / width;
+      ctx.setTransform(k, 0, 0, k, -x * k, -y * k);
+    } else ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
     ctx.drawImage(stars, 0, 0, WIDTH, HEIGHT);
     count(state);
     fx.drawUnder(ctx);
@@ -55,17 +54,19 @@ export function createView(canvas) {
     if (ui.screen === 'play') drawAim(ctx, state, ui, counts);
     drawShips(ctx, state.ships);
     fx.drawOver(ctx);
+    if (part) return;
     if (ui.screen !== 'title') drawHud(ctx, state);
     if (ui.screen === 'title') drawTitle(ctx, ui);
     else if (ui.screen === 'end') drawEnd(ctx, state, ui);
   }
 
-  return { resize, draw, toWorld, ctx };
+  return { resize, draw, ctx };
 }
 
 // The drag: rings round the planets it sends from, lines to the pointer,
-// and the number that will fly when the target is under the pointer.
-function drawAim(ctx, state, ui, counts) {
+// and the number that will fly when the target is under the pointer, `above`
+// the target's edge.
+export function drawAim(ctx, state, ui, counts, above = 16) {
   const drag = ui.drag;
   if (!drag) return;
   const target = drag.target === null ? null : state.planets[drag.target];
@@ -100,15 +101,15 @@ function drawAim(ctx, state, ui, counts) {
     ctx.arc(target.x, target.y, target.radius + 13, 0, TAU);
     ctx.stroke();
     if (sendsTo && sending > 0) {
-      ctx.font = `700 18px ${FONT}`;
+      ctx.font = `700 26px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#05070c';
       const label = `+${sending}`;
-      ctx.strokeText(label, target.x, target.y - target.radius - 16);
+      ctx.strokeText(label, target.x, target.y - target.radius - above);
       ctx.fillStyle = COLOUR.blue;
-      ctx.fillText(label, target.x, target.y - target.radius - 16);
+      ctx.fillText(label, target.x, target.y - target.radius - above);
     }
   }
 }
@@ -148,7 +149,7 @@ function drawHold(ctx, state, hold) {
 // at all (the easy rival) shows none. Text is 26 px, readable at half size.
 const HUD_FONT = 26;
 
-function drawHud(ctx, state) {
+export function drawHud(ctx, state) {
   let bp = 0, rp = 0, bs = 0, rs = 0;
   for (const p of state.planets) {
     if (p.owner === 'blue') bp++;
