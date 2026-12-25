@@ -100,7 +100,7 @@ void main(){
   float ang=atan(fs.x,-fs.y); float above=smoothstep(-3.,2.,up);
   float rays=pow(vn(vec2(ang*9.,2.)),2.)*.8+pow(vn(vec2(ang*31.,7.)),3.)*.7;
   float disc=smoothstep(12.,10.5,length(p-vec2(640.,492.)));
-  col+=above*vec3(1.,.72,.40)*(rays*exp(-ds/80.)*.17+.30*exp(-ds/34.)+.030*exp(-ds/150.));
+  col+=above*vec3(1.,.60,.27)*(rays*exp(-ds/80.)*.17+.30*exp(-ds/34.)+.030*exp(-ds/150.));
   col+=above*disc*vec3(16.,11.5,7.);
   col+=vec3(1.,.68,.38)*nearer*exp(-abs(up)/2.2)*2.2;
   o=vec4(col,clamp(dust,0.,1.)); }`;
@@ -239,7 +239,7 @@ void main(){
   float ao=f.z/max(f.a,.01), shade=m.x/max(f.a,.01), paint=m.y/max(f.a,.01), glow=m.z/max(f.a,.01);
   vec3 plate,trim,fire;
   if(B.y<.5){ plate=vec3(.50,.62,.74); trim=vec3(.01,.17,.72); fire=vec3(.25,.75,1.); }
-  else if(B.y<1.5){ plate=vec3(.50,.050,.045); trim=vec3(.10,.070,.085); fire=vec3(1.,.30,.10); }
+  else if(B.y<1.5){ plate=vec3(.50,.050,.045); trim=vec3(.10,.070,.085); fire=vec3(1.,.22,.05); }
   else { plate=vec3(.30,.32,.35); trim=vec3(.17,.18,.20); fire=vec3(.05,.055,.06); }
   vec3 alb=mix(plate,trim,paint)*shade; float metal=paint*.5+.3;
   vec3 ls=normalize(vec3(normalize(SUN-at),.55)); float nl=max(dot(n,ls),0.);

@@ -39,6 +39,7 @@ export function follow(th, state, events) {
       th.fx.push({ k: 'built', t, x: p.x, y: p.y, side: WHO[e.side], ship: e.ship, n: e.ship });
     }
   }
+  for (const e of events) if (e.type === 'launch') for (const id of e.ships) if (th.ships[id]) th.ships[id].burn = 2.2; // a push to get away
   const life = { shot: 26, died: 170, taken: 260, built: 40, hit: 50 };
   th.fx = th.fx.filter((f) => t - f.t < life[f.k]);
 
@@ -103,13 +104,13 @@ export function stage(th, state, out) {
     ships.add(s.x, s.y, o.h, o.roll, o.form, side, hurt > 0.35 ? hurt : 0, -1, 0, 0, 0, 1);
     if (side === 2) continue;
     const c = FIRE[side], co = Math.cos(o.h), si = Math.sin(o.h), fl = 0.8 + 0.4 * hash(s.id, t >> 1), away = (s.planet === null ? 1.2 : 0.6) * (0.3 + 0.7 * o.burn);
-    trail(out, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.4));
+    trail(out, side, s.x, s.y, o.h, o.past, away * (s.planet === null ? 0.7 : 0.45));
     lights.add(s.x - co * 13, s.y - si * 13, 20, 0, c[0] * 0.2, c[1] * 0.2, c[2] * 0.2, 0);
     for (const off of side === 0 ? [-4.85, 4.85] : [0]) {
       const w = side === 0 ? 1.7 : 3.1, l = (side === 0 ? 5 : 6.5) * fl * away;
       const x = s.x - co * (11 + l * 0.8) - si * off, y = s.y - si * (11 + l * 0.8) + co * off;
       fx.add(x, y, l, w, o.h, SPARK, 0, 0, c[0], c[1] * 0.92 + 0.04, c[2] * 0.96 + 0.02, side ? 1.15 : 1.5);
-      fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.38);
+      fx.add(s.x - co * 11.5 - si * off, s.y - si * 11.5 + co * off, w * 3, w * 3, 0, GLOW, 0, 0, ...c, 0.3 * away);
     }
     // A badly hurt ship leaks fire.
     if (hurt > 0.45) for (let i = 0; i < 3; i++) {
