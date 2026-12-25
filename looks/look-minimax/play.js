@@ -9,7 +9,7 @@ import { SCENES, startScene } from '../../game/scenes.js';
 export const TRAIL_N = 20;      // engine positions kept per ship
 export const TRAIL_EVERY = 3;   // ticks between them
 export const TRAIL_TICKS = TRAIL_N * TRAIL_EVERY;
-const BOLT_SPEED = 8;           // map px per tick
+const BOLT_SPEED = 6;           // map px per tick
 export const LIFE = { shot: 14, hit: 9, boom: 110, cap: 150, pop: 26 };
 
 export function createPlay(sceneName, seed) {
@@ -77,7 +77,7 @@ export function createPlay(sceneName, seed) {
     for (const e of events) {
       if (e.type === 'shot') {
         const dist = Math.hypot(e.tx - e.x, e.ty - e.y);
-        e.T = Math.max(2, Math.min(8, Math.round(dist / BOLT_SPEED)));
+        e.T = Math.max(2, Math.min(10, Math.round(dist / BOLT_SPEED)));
         fx.shots.push({ b: now, x: e.x, y: e.y, tx: e.tx, ty: e.ty, side: e.side, T: e.T, target: e.target });
       } else if (e.type === 'died') {
         const k = kill ? kill.get(e.ship) : null;

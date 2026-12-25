@@ -35,7 +35,7 @@ const SIDE = { blue: BLUE, red: RED, neutral: GREY };
 const IDX = { blue: 0, red: 1, neutral: 2 };
 const INK = { blue: [0.60, 0.88, 1.0], red: [1.0, 0.62, 0.30], neutral: [0.80, 0.82, 0.86] };
 const WHITE = [1.0, 1.0, 1.0];
-const SUN = [640, -34, 300];          // where the light comes from (x, y, height)
+const SUN = [640, -34, 220];          // where the light comes from (x, y, height)
 const SHIP_LIGHT = 420;               // the ships take it a little higher, so their decks stay readable
 const PAL = new Float32Array([...BLUE, ...RED, ...GREY]);
 
@@ -285,9 +285,9 @@ function assemble() {
     const age = now - s.b;
     const col = SIDE[s.side];
     const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy) || 1;
-    const head = Math.min(dist, ((age + 0.5) / s.T) * dist), tail = Math.max(0, head - 13);
-    if (tail < dist && age >= 0) streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, s.x + (dx / dist) * head, s.y + (dy / dist) * head, col, 1.5, 2.4, 0);
-    if (age < 4) glow(s.x, s.y, 8, col, 2.2 * Math.exp(-age / 1.4), 0.8);
+    const head = Math.min(dist, ((age + 0.5) / s.T) * dist), tail = Math.max(0, head - 17);
+    if (tail < dist && age >= 0) streak(s.x + (dx / dist) * tail, s.y + (dy / dist) * tail, s.x + (dx / dist) * head, s.y + (dy / dist) * head, col, 2.0, 2.8, 0);
+    if (age < 5) glow(s.x, s.y, 8, col, 2.4 * Math.exp(-age / 1.6), 0.8);
   }
   for (const h of fx.hits) {
     const age = now - h.b;
